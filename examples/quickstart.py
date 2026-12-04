@@ -3,8 +3,6 @@ import asyncio
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
-
 from busma import BaseAgent, Bus
 from busma.tools.vision import Image_QA_Tool
 
@@ -26,7 +24,6 @@ async def main():
 
 
 if __name__ == "__main__":
-    load_dotenv()
     missing = [name for name in ("OPENAI_API_KEY", "BUSMA_MODEL") if not os.getenv(name)]
     if missing:
         raise SystemExit(f"Set {', '.join(missing)} in .env before running this example.")

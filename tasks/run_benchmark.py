@@ -351,8 +351,6 @@ def parse_arguments():
 
 
 def main():
-    from dotenv import load_dotenv
-    load_dotenv()
     args = parse_arguments()
     print("批量运行多智能体系统，参数如下:")
     print(f"任务: {args.task}")

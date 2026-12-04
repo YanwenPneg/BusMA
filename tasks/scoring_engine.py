@@ -1,15 +1,12 @@
 """OctoTools scoring through an OpenAI-compatible Chat Completions endpoint."""
 import os
 
-from dotenv import load_dotenv
-from octotools.engine.openai import ChatOpenAI
-
 from busma.model import experiment_model
+from octotools.engine.openai import ChatOpenAI
 
 
 class ScoringEngine(ChatOpenAI):
     def __init__(self, *, use_cache=True):
-        load_dotenv()
         model = os.getenv("BUSMA_SCORING_MODEL") or experiment_model("gemini-2.0-flash")
         super().__init__(model_string=model, use_cache=use_cache)
         # OctoTools 0.3.7 infers the transport from a 'gpt' prefix.

@@ -1,5 +1,7 @@
 # BusMA
 
+This repository contains the official source code for the paper [*BusMA: A Bus Communication Substrate for Multi-Agent Systems*](https://aclanthology.org/2026.aacl-long.31/).
+
 BusMA is a Python framework for building multi-agent systems around a shared message bus. Agents can choose which teammate to contact at each step. The bus routes their requests and replies and keeps a shared history of the conversation. A team can combine BusMA's built-in Chair and workers with custom agents or agents from other frameworks.
 
 [Installation](#installation) · [Build an agent](#quickstart) · [Connect an existing agent](#connect-an-existing-agent) · [Run the paper experiments](#paper-and-experiments) · [Repository guide](#repository-guide) · [Cite BusMA](#citation)
@@ -63,12 +65,18 @@ python -m pip check
 
 For the framework quickstart alone, `python -m pip install -e .` is sufficient. The experiment examples below use Python commands on Windows, Linux and macOS. The optional batch launchers in the experiment guide use Bash and require GNU Parallel when `THREADS` exceeds one.
 
-**Configure your model.** In a new checkout, run `cp .env.example .env` (`Copy-Item .env.example .env` in PowerShell). Open `.env` and enter your provider's OpenAI-compatible endpoint, API key and model ID. The figure reader needs image input and JSON responses. [Configuration template](.env.example)
+**Configure your model and Google Search.** Copy `.env.example` to `.env` with `cp .env.example .env` (`Copy-Item .env.example .env` in PowerShell). For the figure-reader quickstart, enter your model endpoint, API key and model ID. Choose a model that accepts images and returns JSON. For agents that use Google Search, also fill in both Google settings below. [Configuration template](.env.example) · [Google Custom Search API setup](https://developers.google.com/custom-search/v1/introduction)
+
+BusMA automatically loads the nearest `.env` in your working directory or its parents when you import it. Variables already set in your environment take precedence.
 
 ```dotenv
 OPENAI_BASE_URL=https://your-provider.example/v1
 OPENAI_API_KEY=your-api-key
 BUSMA_MODEL=your-model-id
+
+# Google Search for the benchmark Web agent and the DeepResearch Browser agent
+GOOGLE_API_KEY=your-google-custom-search-api-key
+GOOGLE_CX=your-programmable-search-engine-id
 ```
 
 ## Quickstart
@@ -80,7 +88,6 @@ Build an agent that reads the BusMA architecture diagram. Give it a prompt and t
 ```python
 import asyncio
 
-from dotenv import load_dotenv
 from busma import BaseAgent, Bus
 from busma.tools.vision import Image_QA_Tool
 
@@ -98,7 +105,6 @@ async def main():
     print(reply["result"])
 
 
-load_dotenv(".env")
 asyncio.run(main())
 ```
 
@@ -179,10 +185,8 @@ Use `bus.get_agent_list()` to discover peers and `bus.get_history()` to inspect 
 The Chair coordinates workers for code execution, web search and image questions. With the same `.env` configuration, you can give the whole team a task.
 
 ```python
-from dotenv import load_dotenv
 from busma.teams.benchmark import solve
 
-load_dotenv(".env")
 print(solve("What is the median of 4, 8 and 15?", verbose=False))
 ```
 

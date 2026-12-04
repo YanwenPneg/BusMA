@@ -9,13 +9,10 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import datasets
-from dotenv import load_dotenv
 from huggingface_hub import snapshot_download
 from tqdm import tqdm
 
 from busma.teams.deep_research.team import run_multi_agent_system
-
-load_dotenv()
 
 _APPEND_LOCK = threading.Lock()
 
