@@ -1,6 +1,6 @@
 # BusMA
 
-BusMA lets Python agents ask each other for help by name. A code agent can ask a vision agent to read a chart and use the reply in its calculation. You can start with the built-in Chair and workers, or connect agents you already run.
+BusMA is a Python framework for building multi-agent systems around a shared message bus. Agents can choose which teammate to contact at each step. The bus routes their requests and replies and keeps a shared history of the conversation. A team can combine BusMA's built-in Chair and workers with custom agents or agents from other frameworks.
 
 [Installation](#installation) · [Build an agent](#quickstart) · [Connect an existing agent](#connect-an-existing-agent) · [Run the paper experiments](#paper-and-experiments) · [Repository guide](#repository-guide) · [Cite BusMA](#citation)
 
