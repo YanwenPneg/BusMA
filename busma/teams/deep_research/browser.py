@@ -1,0 +1,105 @@
+from busma.model import experiment_model
+import os
+
+from .smol_worker import AskPeer, SmolWorker
+
+from busma.tools.google_search import Google_Search_Tool
+from smolagents import CodeAgent, OpenAIServerModel, Tool
+
+from busma.teams.deep_research.tools.text_web_browser import (
+    ArchiveSearchTool,
+    FinderTool,
+    FindNextTool,
+    PageDownTool,
+    PageUpTool,
+    VisitTool,
+    SimpleTextBrowser,
+)
+
+# -----------------------------
+# Tools
+# -----------------------------
+class GoogleSearchTool(Tool):
+    name = "google_search"
+    description = (
+        "This tool performs Google searches via Custom Search API and returns "
+        "top titles, snippets, and links."
+    )
+    inputs = {"query": {"type": "string", "description": "Google search query"}}
+    output_type = "string"
+
+    def __init__(self):
+        super().__init__()
+        self.backend = Google_Search_Tool()
+
+    def forward(self, query: str) -> str:
+        items = self.backend.execute(query=query, num_results=5)
+        if not items or items[0].get("error") == "No results found.":
+            return f"No results found for query: {query}"
+        if "error" in items[0]:
+            return f"Error performing search: {items[0]['error']}"
+        return "\n\n".join(
+            f"{i}. {item['title']}\n   URL: {item['link']}\n   {item['snippet']}"
+            for i, item in enumerate(items, 1)
+        )
+
+
+# -----------------------------
+# Smol Agent (third-party)
+# -----------------------------
+def build_surf_agent(bus, owner):
+    model = OpenAIServerModel(
+        model_id=experiment_model("gemini-2.5-flash"),
+        api_base=os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1",
+        api_key=os.environ["OPENAI_API_KEY"],
+        temperature=1,
+    )
+
+    user_agent = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 Edg/119.0.0.0"
+    )
+
+    browser = SimpleTextBrowser(
+        viewport_size=1024 * 5,
+        downloads_folder="downloads_folder",
+        request_kwargs={"headers": {"User-Agent": user_agent}, "timeout": 300},
+        serpapi_key=os.getenv("SERPAPI_API_KEY"),
+    )
+
+    web_tools = [
+        GoogleSearchTool(),
+        VisitTool(browser),
+        PageUpTool(browser),
+        PageDownTool(browser),
+        FinderTool(browser),
+        FindNextTool(browser),
+        ArchiveSearchTool(browser),
+    ]
+
+    agent = CodeAgent(
+        model=model,
+        tools=web_tools + ([] if bus.original_tools else [AskPeer(bus, owner)]),
+        max_steps=20,
+        verbosity_level=2,
+        planning_interval=1,
+        provide_run_summary=True,
+        additional_authorized_imports=["*"],
+    )
+    agent.prompt_templates["managed_agent"]["task"] += """You can navigate to .txt online files.
+    Additionally, if after some searching you find out that you need more information to answer the question, you can use `final_answer` with your request for clarification as argument to request for more information."""
+    return agent
+
+
+# -----------------------------
+# Bus Adapter
+# -----------------------------
+class BrowserAgent(SmolWorker):
+    role = 'browser'
+    description = 'Web browsing, searching, gathering factual information from reliable sources, answering knowledge-based questions, researching topics\n  - Use the text browser to view web page, search.'
+    """Adapter to register a third-party CodeAgent on the Bus."""
+
+    def __init__(self, bus, name='BrowserAgent'):
+        self.bus = bus
+        self.agent = build_surf_agent(bus, self)
+        self.bus.register_agent(name, self)

@@ -22,11 +22,17 @@ research = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["busma", "ReCall*", "bus_agents*", "tasks"]
+where = [".", "compat"]
+include = ["busma", "busma.*", "tasks", "ReCall", "bus_agents", "bus_agents.*"]
+namespaces = false
+
+[tool.setuptools.package-dir]
+ReCall = "compat/ReCall"
+bus_agents = "compat/bus_agents"
 
 [tool.setuptools.package-data]
-ReCall = ["*.txt"]
-bus_agents = ["prompts/*.txt"]
+"busma.teams.benchmark" = ["prompts/*.txt"]
+"busma.teams.deep_research" = ["prompts/*.txt"]
 tasks = ["*.sh", "*/*.sh", "*/calculate_score.py", "README.md"]
 
 [tool.setuptools.exclude-package-data]

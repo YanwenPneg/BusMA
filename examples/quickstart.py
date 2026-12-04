@@ -6,7 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from busma import BaseAgent, Bus
-from bus_agents.tools.vqa.tool import Image_QA_Tool
+from busma.tools.vision import Image_QA_Tool
 
 
 class FigureReader(BaseAgent):

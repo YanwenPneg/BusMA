@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from ReCall.image_qa_agent import ImageQAAgent
-from bus_agents.utils.llm_interface_gemini import query_llm_gemini
+from busma.teams.benchmark.vision import ImageQAAgent
+from busma.teams.benchmark.model import query_chair
 from tasks.score_gaia import score_predictions
 from tasks.scoring_engine import ScoringEngine
 from test_octotools import endpoint
@@ -41,7 +41,7 @@ class PaperExperimentTests(unittest.TestCase):
         ]) as requests:
             image = Path(directory) / "sample.png"
             Image.new("RGB", (2, 2), "red").save(image)
-            query_llm_gemini("", f"Inspect the image at {image}", image_path=str(image))
+            query_chair("", f"Inspect the image at {image}", image_path=str(image))
             visual = ImageQAAgent().tool_registry.get_tool("Image_QA_Tool")
             self.assertEqual(visual.execute(str(image), "Which colour?"), "red")
             self.assertEqual(ScoringEngine(use_cache=False)("Extract the answer"), "42")

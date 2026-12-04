@@ -33,7 +33,7 @@ mkdir -p "$out_dir" "$log_dir"
 run_item() {
     set -o pipefail
     local index=$1
-    local -a cmd=(python "$project_dir/solve_new.py")
+    local -a cmd=(python -m tasks.run_benchmark)
     if [[ $task == mmlu-pro ]] && command -v timeout >/dev/null; then
         cmd=(timeout "$((max_time + 60))" "${cmd[@]}")
     fi
@@ -51,7 +51,7 @@ if (( threads == 1 )); then
     for i in "${pending[@]}"; do run_item "$i"; done
 elif (( ${#pending[@]} )); then
     export -f run_item
-    export task project_dir max_time data_file out_dir log_dir
+    export task max_time data_file out_dir log_dir
     SHELL="$BASH" parallel --halt soon,fail=1 -j "$threads" run_item ::: "${pending[@]}"
 fi
 

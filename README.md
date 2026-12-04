@@ -2,11 +2,25 @@
 
 BusMA lets Python agents ask each other for help by name. A code agent can ask a vision agent to read a chart and use the reply in its calculation. You can start with the built-in Chair and workers, or connect agents you already run.
 
-[Installation](#installation) · [Build an agent](#quickstart) · [Run the paper experiments](#paper-and-experiments) · [Connect an existing agent](#connect-an-existing-agent) · [Cite BusMA](#citation)
+[Installation](#installation) · [Build an agent](#quickstart) · [Connect an existing agent](#connect-an-existing-agent) · [Run the paper experiments](#paper-and-experiments) · [Repository guide](#repository-guide) · [Cite BusMA](#citation)
 
 ![The Chair and workers exchange addressed messages through the Bus, which registers agents, routes messages and maintains shared memory.](assets/busma-overview.png)
 
 *Figure 2 from the [BusMA paper](https://aclanthology.org/2026.aacl-long.31.pdf#page=4).*
+
+## Repository guide
+
+Both paper experiments use the same message bus and tool registry. Each team has its own workers, prompts and decision loop.
+
+| Where to look | What you can do there |
+| --- | --- |
+| [`busma/`](busma/) | Register agents, route messages, and implement your own agent with [BaseAgent](busma/agent.py). |
+| [`busma/tools/`](busma/tools/) | Add the OctoTools search, Wikipedia and image QA tools to an agent. |
+| [`busma/teams/benchmark/`](busma/teams/benchmark/) | Run or study the Table 3 Chair, Code, Web and ImageQA team. |
+| [`busma/teams/deep_research/`](busma/teams/deep_research/) | Run or study the Table 4 Chair, Code, Browser and File team with smolagents. |
+| [`tasks/`](tasks/README.md) | Find each benchmark's input, batch launcher, scorer and evaluation window. |
+| [`examples/`](examples/) | Start with a runnable agent and its prompt. |
+| [`compat/`](compat/) | Find the forwarding imports for previously documented paths, including `ReCall.main_new`. |
 
 ## Installation
 
@@ -68,7 +82,7 @@ import asyncio
 
 from dotenv import load_dotenv
 from busma import BaseAgent, Bus
-from bus_agents.tools.vqa.tool import Image_QA_Tool
+from busma.tools.vision import Image_QA_Tool
 
 
 class FigureReader(BaseAgent):
@@ -98,7 +112,7 @@ python examples/quickstart.py
 
 | Paper experiment | Agents | Evaluation |
 | --- | --- | --- |
-| Table 3 · 12 benchmarks | ReCall Chair with Code, Web and ImageQA workers | 200 questions per benchmark, scored with the task-specific script |
+| Table 3 · 12 benchmarks | Benchmark Chair with Code, Web and ImageQA workers | 200 questions per benchmark, scored with the task-specific script |
 | Table 4 · GAIA | DeepResearch Chair with Code, Browser and File workers, including smolagents adapters | 165 validation questions, scored overall and by difficulty |
 
 > [!IMPORTANT]
@@ -110,7 +124,7 @@ The checkout includes the inputs used for all 12 benchmarks in Table 3. Unpack t
 
 ```bash
 python -m tasks.prepare_data gpqa
-python tasks/solve_new.py --task gpqa --data_file tasks/gpqa/data/data.json --index 100 --original-tools --output_types direct --max_time 300 --output_json_dir results/gpqa-one --log_dir logs/gpqa-one
+python -m tasks.run_benchmark --task gpqa --data_file tasks/gpqa/data/data.json --index 100 --original-tools --output_types direct --max_time 300 --output_json_dir results/gpqa-one --log_dir logs/gpqa-one
 python tasks/gpqa/calculate_score.py --data_file tasks/gpqa/data/data.json --result_dir results/gpqa-one --response_type direct_output
 ```
 
@@ -125,13 +139,13 @@ THREADS=1 RUN_LABEL=gpqa-200 bash tasks/gpqa/gemini.sh
 Try the DeepResearch team on one question using the bundled figure. This calls your model and prints the answer.
 
 ```bash
-python -m bus_agents.Main_deep "Which four communication intents appear in the figure?" --image-path assets/busma-overview.png --original-tools
+python -m busma.teams.deep_research "Which four communication intents appear in the figure?" --image-path assets/busma-overview.png --original-tools
 ```
 
 For the full validation run, point `--data-dir` at your GAIA snapshot. It should contain `2023/validation/` with the metadata and referenced attachments. To obtain a copy, accept the authors' access conditions on Hugging Face. Set `GOOGLE_API_KEY` and `GOOGLE_CX` for Google Custom Search. The scorer reports accuracy overall and by difficulty. [Official GAIA dataset](https://huggingface.co/datasets/gaia-benchmark/GAIA) · [GAIA setup and scoring](tasks/README.md#table-4--gaia-validation)
 
 ```bash
-python -m bus_agents.Main_gaia --data-dir data/gaia --set-to-run validation --concurrency 1 --original-tools --run-name gaia-validation
+python -m tasks.run_gaia --data-dir data/gaia --set-to-run validation --concurrency 1 --original-tools --run-name gaia-validation
 python -m tasks.score_gaia output/validation/gaia-validation.jsonl
 ```
 
@@ -166,7 +180,7 @@ The Chair coordinates workers for code execution, web search and image questions
 
 ```python
 from dotenv import load_dotenv
-from ReCall.main_new import solve
+from busma.teams.benchmark import solve
 
 load_dotenv(".env")
 print(solve("What is the median of 4, 8 and 15?", verbose=False))
@@ -176,7 +190,7 @@ Pass `image_path="chart.png"` to `solve` to ask about a local image. For Google 
 
 ## Tools
 
-In your agent's `register_tools()`, register each OctoTools instance with `self.tool_registry.register_tool(tool)`. Use `{{TOOLS}}` in its prompt to include the registered names, descriptions and parameters. BusMA also fills in `$agent_name`, `$peers` and `$chair` with the names registered on that bus. [Web and vision tools](bus_agents/tools/) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+In your agent's `register_tools()`, register each OctoTools instance with `self.tool_registry.register_tool(tool)`. Use `{{TOOLS}}` in its prompt to include the registered names, descriptions and parameters. BusMA also fills in `$agent_name`, `$peers` and `$chair` with the names registered on that bus. [Web and vision tools](busma/tools/) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Acknowledgments
 

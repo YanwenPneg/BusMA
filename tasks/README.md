@@ -38,7 +38,7 @@ python -m tasks.prepare_data gpqa
 
 ```bash
 # Run one item with the benchmark solver
-python tasks/solve_new.py --task gpqa --data_file tasks/gpqa/data/data.json --index 100 --original-tools
+python -m tasks.run_benchmark --task gpqa --data_file tasks/gpqa/data/data.json --index 100 --original-tools
 
 # Run the full batch and score it
 THREADS=1 RUN_LABEL=my-gpqa-run bash tasks/gpqa/gemini.sh
@@ -58,7 +58,7 @@ BUSMA_SCORING_MODEL=your-judge-model-id BUSMA_REASONING_EFFORT=omit \
 THREADS=1 RUN_LABEL=my-mathvista-run bash tasks/mathvista/Bus.sh
 ```
 
-**Script provenance.** In research revision `8666e866` on `recall-true`, the five `Bus.sh` files already used the ReCall three-worker solver. The twelve `gemini.sh` profiles retain their historical file names, run labels, parallel job counts and timeouts. Their original target was an earlier `solve.py` with smolagents workers. This release runs those profiles with the [ReCall solver](solve_new.py) and `--original-tools`. It uses the Appendix C.4 limits of ten iterations for the Chair and five for each worker. Model selection comes from the environment.
+**Script provenance.** In research revision `8666e866` on `recall-true`, the five `Bus.sh` files already used the three-worker team then named `ReCall`. Its implementation now lives in `busma/teams/benchmark/`. The twelve `gemini.sh` profiles retain their historical file names, run labels, parallel job counts and timeouts. Their original target was an earlier `solve.py` with smolagents workers. This release runs those profiles with the benchmark solver and `--original-tools`. It uses the Appendix C.4 limits of ten iterations for the Chair and five for each worker. Model selection comes from the environment. [Benchmark solver](run_benchmark.py) · [Team implementation](../busma/teams/benchmark/)
 
 **Outputs and resuming.** A batch writes `output_<index>.json` and `final_scores_direct_output.json` under `tasks/<benchmark>/results/<label>/`. The scorer reads the predictions in that directory. Use a separate `RUN_LABEL` for each model, dataset or index range. Reusing a label resumes existing predictions. Set `BUSMA_RUN_ROOT` to place new results and logs outside the checkout. Bash runs single-worker jobs directly and uses GNU Parallel when `THREADS` exceeds one.
 
@@ -66,15 +66,30 @@ THREADS=1 RUN_LABEL=my-mathvista-run bash tasks/mathvista/Bus.sh
 
 Point `--data-dir` at a GAIA snapshot you have access to. The runner reads `2023/validation/metadata.jsonl` or `metadata.parquet` and the attachments in the same directory. The official terms restrict redistribution, so GAIA stays in your local checkout. If you need a snapshot, accept the terms on the official dataset page, set `HF_TOKEN` for that account, and replace `--data-dir data/gaia` with `--use-raw-dataset` to download it on the first run. [Official access and terms](https://huggingface.co/datasets/gaia-benchmark/GAIA)
 
-The runner records each prediction with its task ID, reference answer and difficulty level. The scoring command uses the original GAIA exact-match function and reports correct counts, denominators and accuracy overall and by level. [GAIA runner](../bus_agents/Main_gaia.py) · [Scoring command](score_gaia.py) · [Answer matcher](../bus_agents/Agents/scripts/gaia_scorer.py)
+The runner records each prediction with its task ID, reference answer and difficulty level. The scoring command uses the original GAIA exact-match function and reports correct counts, denominators and accuracy overall and by level. [GAIA runner](run_gaia.py) · [Scoring command](score_gaia.py) · [Answer matcher](gaia_scorer.py)
 
 ```bash
-python -m bus_agents.Main_gaia --data-dir data/gaia --set-to-run validation --concurrency 1 --original-tools --run-name paper
+python -m tasks.run_gaia --data-dir data/gaia --set-to-run validation --concurrency 1 --original-tools --run-name paper
 python -m tasks.score_gaia output/validation/paper.jsonl
 ```
 
-The score covers the rows present in the file. For comparison with Table 4, check the overall denominator against 165. Reusing a run name resumes by task ID. For a single question outside the benchmark, use the [DeepResearch entry point](../bus_agents/Main_deep.py).
+The score covers the rows present in the file. For comparison with Table 4, check the overall denominator against 165. Reusing a run name resumes by task ID. For a single question outside the benchmark, run the DeepResearch team directly. [DeepResearch entry point](../busma/teams/deep_research/__main__.py)
 
 ```bash
-python -m bus_agents.Main_deep "What is shown in this image?" --image-path /path/to/image.png --original-tools
+python -m busma.teams.deep_research "What is shown in this image?" --image-path /path/to/image.png --original-tools
 ```
+
+## Earlier entry points
+
+After installing the checkout, existing commands can still use the following names. Both columns use the same implementation and accept the same experiment arguments. If you are updating an editable checkout that previously had top-level `ReCall/` and `bus_agents/` directories, reinstall with the command below. Strict editable mode resolves the installed compatibility modules even when old bytecode directories remain on disk.
+
+```bash
+python -m pip install -e ".[research,scoring]" --config-settings editable_mode=strict
+```
+
+| Earlier name | Current name |
+| --- | --- |
+| `from ReCall.main_new import solve` | `from busma.teams.benchmark import solve` |
+| `python tasks/solve_new.py` | `python -m tasks.run_benchmark` |
+| `python -m bus_agents.Main_deep` | `python -m busma.teams.deep_research` |
+| `python -m bus_agents.Main_gaia` | `python -m tasks.run_gaia` |

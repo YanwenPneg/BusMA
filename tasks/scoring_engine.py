@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 from octotools.engine.openai import ChatOpenAI
 
-from bus_agents.utils.llm_interface import experiment_model
+from busma.model import experiment_model
 
 
 class ScoringEngine(ChatOpenAI):

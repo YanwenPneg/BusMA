@@ -7,8 +7,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from ReCall.main_new import setup_system
-from bus_agents.bus import Bus
+from busma.teams.benchmark import setup_system
+from busma.bus import Bus
 
 
 class Plugin:
@@ -24,7 +24,7 @@ class Plugin:
 
 
 class RoutingTests(unittest.IsolatedAsyncioTestCase):
-    async def test_each_recall_agent_can_address_and_hear_each_peer(self):
+    async def test_each_benchmark_agent_can_address_and_hear_each_peer(self):
         names = ["ChairAgent", "CodeAgent", "WebAgent", "ImageQAAgent", "Plugin"]
         for sender, receiver in itertools.permutations(names, 2):
             with self.subTest(sender=sender, receiver=receiver), redirect_stdout(StringIO()):
@@ -45,19 +45,19 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
                         workers.append(decision)
                 if sender == "ChairAgent":
                     chair.append('{"answer":"done"}')
-                with patch("ReCall.chair_agent.query_llm_gemini", side_effect=chair), patch(
-                    "ReCall.base_agent.query_llm_gemini", side_effect=workers
+                with patch("busma.teams.benchmark.chair.query_chair", side_effect=chair), patch(
+                    "busma.teams.benchmark.worker.query_worker", side_effect=workers
                 ):
                     await bus.send_message("User", sender, {"new_task": True, "task": "fixture"})
                 routes = [(x["sender"], x["receiver"]) for x in bus.get_history()]
                 self.assertIn((sender, receiver), routes)
                 self.assertIn((receiver, sender), routes)
 
-    async def test_recall_regenerates_only_the_invalid_decision(self):
+    async def test_benchmark_regenerates_only_the_invalid_decision(self):
         with redirect_stdout(StringIO()):
             bus = await setup_system(False)
             chair = bus.agents["ChairAgent"]
-            with patch("ReCall.chair_agent.query_llm_gemini", side_effect=[
+            with patch("busma.teams.benchmark.chair.query_chair", side_effect=[
                 '{"receiver":"Missing"}', '{"receiver":"Submit"}', '{"answer":"ok"}'
             ]) as model:
                 reply = await bus.send_message("User", "ChairAgent", {"new_task": True, "task": "fixture"})
@@ -68,7 +68,7 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_bad_decisions_exhaust_budget_without_dispatch(self):
         bus = await setup_system(False)
-        with redirect_stdout(StringIO()), patch("ReCall.chair_agent.query_llm_gemini", return_value="{}") as model:
+        with redirect_stdout(StringIO()), patch("busma.teams.benchmark.chair.query_chair", return_value="{}") as model:
             with self.assertRaisesRegex(ValueError, "three invalid"):
                 await bus.send_message("User", "ChairAgent", {"task": "fixture"})
         self.assertEqual(model.call_count, 3)
@@ -76,7 +76,7 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
 
 class ResearchTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        from bus_agents.deep_research import setup_agents
+        from busma.teams.deep_research.team import setup_agents
         self.bus = Bus(False)
         with patch.dict(os.environ, {"OPENAI_API_KEY": "offline", "OPENAI_BASE_URL": "http://localhost:1/v1"}), redirect_stdout(StringIO()):
             setup_agents(self.bus)
@@ -90,7 +90,7 @@ class ResearchTests(unittest.IsolatedAsyncioTestCase):
                 file_agent = self.bus.agents["FileAgent"].agent
                 with patch.object(browser, "run", return_value="reply"), patch.object(file_agent, "run", return_value="reply"), patch.object(
                     self.bus.agents["CodeAgent"], "run_task", return_value={"message":"reply"}
-                ), patch("bus_agents.Agents.chair_agent_deep.query_llm", return_value='{"result":"reply"}'):
+                ), patch("busma.teams.deep_research.chair.query_llm", return_value='{"result":"reply"}'):
                     response = await self.bus.request_peer(source, dest, {"task_id": 1, "sub_task": "question"})
                 self.assertEqual(response["result"], "reply")
                 recent = self.bus.get_history(2)
@@ -111,7 +111,7 @@ class ResearchTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_research_chair_recovers_without_running_a_worker_twice(self):
         chair = self.bus.agents["ChairAgent"]
-        with redirect_stdout(StringIO()), patch("bus_agents.Agents.chair_agent_deep.query_llm", side_effect=[
+        with redirect_stdout(StringIO()), patch("busma.teams.deep_research.chair.query_llm", side_effect=[
             '{"calling":"Unknown"}', '{"calling":"Plugin","message":"hello"}', '{"calling":"Submit"}', '{"final_answer":"ok"}'
         ]):
             result = await chair.run("fixture")

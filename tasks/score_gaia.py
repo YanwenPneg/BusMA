@@ -6,7 +6,7 @@ from collections import Counter
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from bus_agents.Agents.scripts.gaia_scorer import question_scorer
+from tasks.gaia_scorer import question_scorer
 
 
 def score_predictions(path):
@@ -43,7 +43,7 @@ def score_predictions(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("predictions", type=Path, help="JSONL file written by bus_agents.Main_gaia")
+    parser.add_argument("predictions", type=Path, help="JSONL file written by tasks.run_gaia")
     args = parser.parse_args()
     # Keep the original matcher's diagnostics out of machine-readable output.
     with redirect_stdout(sys.stderr):

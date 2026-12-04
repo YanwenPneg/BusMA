@@ -4,8 +4,8 @@ from contextlib import redirect_stdout
 from io import StringIO
 import os
 
-from ReCall.main_new import setup_system
-from bus_agents.bus import Bus
+from busma.teams.benchmark import setup_system
+from busma.bus import Bus
 
 
 class Plugin:
@@ -14,7 +14,7 @@ class Plugin:
 
 
 class PromptTests(unittest.IsolatedAsyncioTestCase):
-    async def test_recall_uses_current_registry_for_prompt_and_delivery(self):
+    async def test_benchmark_uses_current_registry_for_prompt_and_delivery(self):
         names = {"chair":"Editor", "code":"Calc", "vision":"Lens", "web":"Search"}
         bus = await setup_system(False, names=names)
         plugin = Plugin()
@@ -24,9 +24,9 @@ class PromptTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('"calling": "Lens"', chair._build_step_prompt())
         self.assertIn('"receiver": "Editor"', bus.agents["Calc"]._build_prompt())
         self.assertNotIn("ChairAgent", chair._build_step_prompt())
-        with patch("ReCall.chair_agent.query_llm_gemini", side_effect=[
+        with patch("busma.teams.benchmark.chair.query_chair", side_effect=[
             '{"receiver":"Calc","message":"calculate"}','{"receiver":"Submit"}','{"answer":"42"}'
-        ]), patch("ReCall.base_agent.query_llm_gemini", return_value={"receiver":"Editor","action":"call","message":"42"}), redirect_stdout(StringIO()):
+        ]), patch("busma.teams.benchmark.worker.query_worker", return_value={"receiver":"Editor","action":"call","message":"42"}), redirect_stdout(StringIO()):
             await bus.send_message("User","Editor",{"new_task":True,"task":"fixture"})
         routes = [(x["sender"],x["receiver"]) for x in bus.get_history()]
         self.assertIn(("Editor","Calc"),routes)
@@ -35,13 +35,13 @@ class PromptTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Archivist", chair._build_step_prompt())
 
     async def test_research_renamed_workers_and_registered_plugin_reach_model(self):
-        from bus_agents.deep_research import setup_agents
+        from busma.teams.deep_research.team import setup_agents
         names = {"chair":"Editor","code":"Calc","browser":"Scout","file":"Reader"}
         bus = Bus(False)
         with patch.dict(os.environ, {"OPENAI_BASE_URL":"http://localhost:1/v1","OPENAI_API_KEY":"offline"}), redirect_stdout(StringIO()):
             chair = setup_agents(bus, names=names)
         bus.register_agent("Archivist", Plugin(), description="Looks up citations.")
-        with patch("bus_agents.Agents.chair_agent_deep.query_llm",return_value='{"calling":"Archivist","message":"lookup"}') as model:
+        with patch("busma.teams.deep_research.chair.query_llm",return_value='{"calling":"Archivist","message":"lookup"}') as model:
             decision = chair.step()
             prompt = model.call_args.args[1]
         for word in ["Editor","Calc","Scout","Reader","Archivist: Looks up citations."]:

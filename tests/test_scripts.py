@@ -8,8 +8,8 @@ import os
 import sys
 import unittest
 
-from tasks.solve_new import main as benchmark_main
-from bus_agents import Main_gaia as gaia
+from tasks.run_benchmark import main as benchmark_main
+from tasks import run_gaia as gaia
 
 
 class FixtureRows(list):
@@ -18,6 +18,22 @@ class FixtureRows(list):
 
 
 class ScriptTests(unittest.TestCase):
+    def test_installed_legacy_entry_points_forward_to_the_current_teams(self):
+        from ReCall.main_new import solve as previous_solve
+        from bus_agents.Main_deep import run_multi_agent_system as previous_research
+        from bus_agents.Main_gaia import main as previous_gaia
+        from bus_agents.tools.vqa.tool import Image_QA_Tool as previous_vision
+        from busma.teams.benchmark import solve
+        from busma.teams.deep_research.team import run_multi_agent_system
+        from busma.tools.vision import Image_QA_Tool
+        from tasks.solve_new import main as previous_benchmark
+
+        self.assertIs(previous_solve, solve)
+        self.assertIs(previous_research, run_multi_agent_system)
+        self.assertIs(previous_gaia, gaia.main)
+        self.assertIs(previous_benchmark, benchmark_main)
+        self.assertIs(previous_vision, Image_QA_Tool)
+
     def test_local_gaia_metadata_and_attachments(self):
         source = {"task_id": "sample", "Question": "Read the attachment.", "Level": 2,
                   "Final answer": "42", "file_name": "answer.txt", "annotation": "kept"}
@@ -54,7 +70,7 @@ class ScriptTests(unittest.TestCase):
             args = ["solve_new.py", "--data_file", str(path/"data.json"), "--index", "0",
                     "--output_json_dir", str(path/"results"), "--log_dir", str(path/"logs"), "--original-tools"]
             with patch.object(sys,"argv",args), redirect_stdout(StringIO()), patch(
-                "ReCall.chair_agent.query_llm_gemini",side_effect=['{}','{"receiver":"Submit"}','{"answer":"42"}']
+                "busma.teams.benchmark.chair.query_chair",side_effect=['{}','{"receiver":"Submit"}','{"answer":"42"}']
             ):
                 benchmark_main()
             result = json.loads((path/"results/output_0.json").read_text(encoding="utf8"))
@@ -68,7 +84,7 @@ class ScriptTests(unittest.TestCase):
             "OPENAI_API_KEY":"offline","OPENAI_BASE_URL":"http://localhost:1/v1"
         }), patch.object(sys,"argv",["Main_gaia","--original-tools","--concurrency","1","--run-name","fixture"]), patch.object(
             gaia,"load_gaia_dataset",return_value=fixture
-        ), patch("bus_agents.Agents.chair_agent_deep.query_llm",side_effect=['{"calling":"Submit"}','{"final_answer":"42"}']), redirect_stdout(StringIO()):
+        ), patch("busma.teams.deep_research.chair.query_llm",side_effect=['{"calling":"Submit"}','{"final_answer":"42"}']), redirect_stdout(StringIO()):
             previous = os.getcwd()
             try:
                 os.chdir(directory)

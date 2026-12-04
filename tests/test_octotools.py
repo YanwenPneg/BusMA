@@ -17,13 +17,13 @@ from PIL import Image
 from pydantic import BaseModel
 
 from busma import BaseAgent, Bus
-from ReCall.main_new import setup_system
-from bus_agents import Main_gaia as gaia
-from bus_agents.Agents.browser import GoogleSearchTool
-from bus_agents.tools.wikipedia_knowledge_searcher.tool import Wikipedia_Knowledge_Searcher_Tool
-from bus_agents.utils.llm_interface import get_client
+from busma.teams.benchmark import setup_system
+from tasks import run_gaia as gaia
+from busma.teams.deep_research.browser import GoogleSearchTool
+from busma.tools.wikipedia import Wikipedia_Knowledge_Searcher_Tool
+from busma.model import get_client
 from tasks.scoring_engine import ScoringEngine
-from tasks.solve_new import main as run_recall
+from tasks.run_benchmark import main as run_benchmark
 
 
 @contextmanager
@@ -64,7 +64,7 @@ class Verification(BaseModel):
 
 
 class OctoToolsTests(unittest.TestCase):
-    def test_recall_retries_and_sends_image_via_original_tool(self):
+    def test_benchmark_retries_and_sends_image_via_original_tool(self):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
             root = Path(tmp)
             image = root / "question.jpg"
@@ -78,7 +78,7 @@ class OctoToolsTests(unittest.TestCase):
                 {"action": "act", "tool": "image_understanding", "parameters": {"image_path": str(image), "query": "Which colour?"}},
                 "red", {"receiver": "ChairAgent", "message": "red"}, {"receiver": "Submit"}, {}, {"answer": "red"},
             ]) as requests, patch.object(sys, "argv", args):
-                run_recall()
+                run_benchmark()
             output = json.loads((root / "results/output_0.json").read_text(encoding="utf8"))
             self.assertEqual(output["direct_output"], "red")
             self.assertEqual([r["model"] for r in requests], ["gemini-2.5-flash"] * 2 + ["gemini-2.0-flash"] * 3 + ["gemini-2.5-flash"] * 3)
@@ -132,7 +132,7 @@ class OctoToolsTests(unittest.TestCase):
             web = asyncio.run(setup_system(False)).agents["WebAgent"]
             browser_search = GoogleSearchTool()
         self.assertIs(type(web.tool_registry.get_tool("Google_Search_Tool")), type(browser_search.backend))
-        with patch("bus_agents.tools.google_search.tool.requests.get") as get:
+        with patch("busma.tools.google_search.requests.get") as get:
             get.return_value.json.return_value = {"items": [{"title": "Example", "snippet": "Text", "link": "page"}]}
             result = asyncio.run(web.execute_tool("google_search", {"query": "example"}))
             self.assertEqual(result["results"], [{"title": "Example", "snippet": "Text", "url": "page"}])
@@ -145,8 +145,8 @@ class OctoToolsTests(unittest.TestCase):
             search.assert_called_once_with("example", 2000)
 
     def test_endpoint_model_override_and_optional_reasoning_parameter(self):
-        from ReCall.llm_interface import query_llm_gemini as ask_worker
-        from bus_agents.utils.llm_interface import query_llm
+        from busma.teams.benchmark.model import query_worker as ask_worker
+        from busma.model import query_llm
 
         with patch.dict(os.environ, {"BUSMA_MODEL": "fixture-model", "BUSMA_REASONING_EFFORT": "omit"}), endpoint([
             {"result": 0}, {"result": 0}, "0",
