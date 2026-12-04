@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > The original hosted versions of **DeepSeek-V3** and **Gemini 2.5 Flash** (backbones) and **Gemini 2.0 Flash** (vision for the DeepSeek runs) have been retired. The old Gemini 2.5 Flash API name can still return a response from a replacement model. For new runs, set `BUSMA_MODEL` to a model your endpoint currently serves and record the exact model IDs used for generation, vision and scoring. Scores can differ from the paper. [Google model lifecycle](https://ai.google.dev/gemini-api/docs/deprecations) · [DeepSeek API changes](https://api-docs.deepseek.com/updates/)
 
-Run these commands from the repository root with Python 3.10 or later. Install the experiment dependencies with `python -m pip install -e ".[research,scoring]"` and configure the model endpoint in [`.env.example`](../.env.example). The paper reports 200 items per benchmark in Table 3 and 165 GAIA validation questions in Table 4. [Published paper, §4](https://aclanthology.org/2026.aacl-long.31.pdf#page=5)
+Create and activate the environment, install `.[research,scoring]`, and configure `.env` as described in the [installation guide](../README.md#installation). Run the commands below from the BusMA repository root. For a first run, the [homepage examples](../README.md#paper-and-experiments) take you from input through scoring for both experiments. The paper reports 200 items per benchmark in Table 3 and 165 GAIA validation questions in Table 4. [Published paper, §4](https://aclanthology.org/2026.aacl-long.31.pdf#page=5)
 
 ## Table 3 · Benchmark runs
 

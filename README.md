@@ -2,13 +2,54 @@
 
 BusMA lets Python agents ask each other for help by name. A code agent can ask a vision agent to read a chart and use the reply in its calculation. You can start with the built-in Chair and workers, or connect agents you already run.
 
-[Quickstart](#quickstart) · [Connect an existing agent](#connect-an-existing-agent) · [Use the built-in team](#use-the-built-in-team) · [Experiment scripts](tasks/README.md) · [Paper](#paper-and-experiments)
+[Installation](#installation) · [Build an agent](#quickstart) · [Run the paper experiments](#paper-and-experiments) · [Connect an existing agent](#connect-an-existing-agent) · [Cite BusMA](#citation)
 
-## Quickstart
+![The Chair and workers exchange addressed messages through the Bus, which registers agents, routes messages and maintains shared memory.](assets/busma-overview.png)
 
-Build an agent that reads the architecture diagram below. Give it a prompt and the OctoTools image QA tool, then ask it to identify the three components inside the Communication Bus.
+*Figure 2 from the [BusMA paper](https://aclanthology.org/2026.aacl-long.31.pdf#page=4).*
 
-**1. Install and configure a model.** From the repository root, run `python -m pip install -e .` with Python 3.10 or later. Copy `.env.example` to `.env` and fill in your provider's base URL, API key and an available model ID. Choose a model that supports JSON responses and image input. [Configuration template](.env.example)
+## Installation
+
+Run the commands below from the BusMA checkout, in the directory containing `pyproject.toml`. The examples use Python 3.12.
+
+**Create an environment.** For the paper experiments, the Conda environment includes FFmpeg for GAIA audio attachments. [Environment definition](environment.yml)
+
+```bash
+conda env create -f environment.yml
+conda activate busma
+```
+
+<details>
+<summary>Use Python's built-in venv on Linux, macOS or Windows</summary>
+
+Linux or macOS:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+Windows PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+For GAIA audio attachments, install FFmpeg and make `ffmpeg` available on your PATH. [FFmpeg downloads](https://ffmpeg.org/download.html)
+
+</details>
+
+**Install BusMA in the active environment.** For both paper experiments, including DeepResearch and the scoring scripts, run:
+
+```bash
+python -m pip install -e ".[research,scoring]"
+python -m pip check
+```
+
+For the framework quickstart alone, `python -m pip install -e .` is sufficient. The experiment examples below use Python commands on Windows, Linux and macOS. The optional batch launchers in the experiment guide use Bash and require GNU Parallel when `THREADS` exceeds one.
+
+**Configure your model.** In a new checkout, run `cp .env.example .env` (`Copy-Item .env.example .env` in PowerShell). Open `.env` and enter your provider's OpenAI-compatible endpoint, API key and model ID. The figure reader needs image input and JSON responses. [Configuration template](.env.example)
 
 ```dotenv
 OPENAI_BASE_URL=https://your-provider.example/v1
@@ -16,7 +57,11 @@ OPENAI_API_KEY=your-api-key
 BUSMA_MODEL=your-model-id
 ```
 
-**2. Define the agent and give it a task.** The example uses the included prompt file. Edit it to change how the agent reads a diagram. [Figure reader prompt](examples/figure_reader.txt)
+## Quickstart
+
+Build an agent that reads the BusMA architecture diagram. Give it a prompt and the OctoTools image QA tool, then ask it to identify the three components inside the Communication Bus.
+
+**Define the agent and give it a task.** The example uses the included prompt file. Edit it to change how the agent reads a diagram. [Figure reader prompt](examples/figure_reader.txt)
 
 ```python
 import asyncio
@@ -43,15 +88,54 @@ load_dotenv(".env")
 asyncio.run(main())
 ```
 
-**3. Run it.** The script sends the bundled figure to your model. Look for an `Image_QA_Tool` call and an answer identifying agent registration, message routing and shared memory management. Try a different diagram by changing the image path in the task. [Runnable example](examples/quickstart.py)
+**Run it.** The script sends the bundled figure to your model. Look for an `Image_QA_Tool` call and an answer identifying agent registration, message routing and shared memory management. Try a different diagram by changing the image path in the task. [Runnable example](examples/quickstart.py)
 
 ```bash
 python examples/quickstart.py
 ```
 
-![The Chair and workers exchange addressed messages through the Bus, which registers agents, routes messages and maintains shared memory.](assets/busma-overview.png)
+## Paper and experiments
 
-*Figure 2 from the [BusMA paper](https://aclanthology.org/2026.aacl-long.31.pdf#page=4).*
+| Paper experiment | Agents | Evaluation |
+| --- | --- | --- |
+| Table 3 · 12 benchmarks | ReCall Chair with Code, Web and ImageQA workers | 200 questions per benchmark, scored with the task-specific script |
+| Table 4 · GAIA | DeepResearch Chair with Code, Browser and File workers, including smolagents adapters | 165 validation questions, scored overall and by difficulty |
+
+> [!IMPORTANT]
+> The original hosted versions of **DeepSeek-V3**, **Gemini 2.5 Flash** and **Gemini 2.0 Flash** used in the experiments have been retired. Set `BUSMA_MODEL` to an available model ID and report that version with your results. Changing the model can change the scores.
+
+### Run and score one GPQA question
+
+Download the pinned OctoTools data, run row 100 (the first row in the paper's GPQA evaluation window), then score the saved prediction. The GPQA judge needs structured JSON outputs. Set `BUSMA_SCORING_MODEL` in `.env` if you use a separate judge. On Windows PowerShell, use `curl.exe` for the download.
+
+```bash
+curl -fL --create-dirs -o data/gpqa.json https://raw.githubusercontent.com/octotools/octotools/c773f839fb90ce906c153dd6e80d80bbc01ad234/tasks/gpqa/data/data.json
+python tasks/solve_new.py --task gpqa --data_file data/gpqa.json --index 100 --original-tools --output_types direct --max_time 300 --output_json_dir results/gpqa-one --log_dir logs/gpqa-one
+python tasks/gpqa/calculate_score.py --data_file data/gpqa.json --result_dir results/gpqa-one --response_type direct_output
+```
+
+Open `results/gpqa-one/output_100.json` for the answer and `results/gpqa-one/final_scores_direct_output.json` for the score. A fresh run on this one question has `total` equal to 1. To run the paper's full GPQA sample, use the batch launcher with the same download:
+
+```bash
+DATA_FILE=data/gpqa.json THREADS=1 RUN_LABEL=gpqa-200 bash tasks/gpqa/gemini.sh
+```
+
+### Run DeepResearch and score GAIA
+
+Try the DeepResearch team on one question using the bundled figure. This calls your model and prints the answer.
+
+```bash
+python -m bus_agents.Main_deep "Which four communication intents appear in the figure?" --image-path assets/busma-overview.png --original-tools
+```
+
+For the full validation run, set `HF_TOKEN` in `.env` to a token with dataset access. Set `GOOGLE_API_KEY` and `GOOGLE_CX` for workers that use Google Custom Search. The runner downloads the questions and attachments. The scorer reads the saved predictions and prints the correct count, total and accuracy overall and for each level. [GAIA dataset used by the runner](https://huggingface.co/datasets/smolagents/GAIA-annotated)
+
+```bash
+python -m bus_agents.Main_gaia --set-to-run validation --concurrency 1 --original-tools --run-name gaia-validation
+python -m tasks.score_gaia output/validation/gaia-validation.jsonl
+```
+
+A complete validation file has 165 task IDs. Reuse the run name to resume. Choose a new name when switching models. The experiment guide links all 12 benchmark launchers and scorers and documents the sample windows and the historical solver versions. [Full experiment guide](tasks/README.md)
 
 ## Connect an existing agent
 
@@ -94,11 +178,23 @@ Pass `image_path="chart.png"` to `solve` to ask about a local image. For Google 
 
 In your agent's `register_tools()`, register each OctoTools instance with `self.tool_registry.register_tool(tool)`. Use `{{TOOLS}}` in its prompt to include the registered names, descriptions and parameters. BusMA also fills in `$agent_name`, `$peers` and `$chair` with the names registered on that bus. [Web and vision tools](bus_agents/tools/) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## Paper and experiments
+## Acknowledgments
 
-Run and score the 12 benchmarks in Table 3 or the GAIA validation experiment in Table 4. The guide includes data preparation, the original sample ranges, per-task launchers and scoring commands. [Experiment scripts and scoring guide](tasks/README.md)
+We thank the **OctoTools** authors for releasing their tool interface, benchmark inputs and scoring scripts. BusMA's search and image QA tools use the OctoTools interface, and the Table 3 experiments adapt its task evaluators. [OctoTools project](https://octotools.github.io/) · [Source code](https://github.com/octotools/octotools) · [Paper](https://arxiv.org/abs/2502.11271) · [Third-party notices and licenses](THIRD_PARTY_NOTICES.md)
 
-> [!IMPORTANT]
-> The original hosted versions of **DeepSeek-V3**, **Gemini 2.5 Flash** and **Gemini 2.0 Flash** used in the experiments have been retired. Set `BUSMA_MODEL` to an available model ID and report that version with your results. Changing the model can change the scores.
+## Citation
 
-Yanwen Peng, Delvin Ce Zhang, Xi Wang and Nikolaos Aletras. *BusMA: A Bus Communication Substrate for Multi-Agent Systems*. AACL–IJCNLP 2026. [Paper](https://aclanthology.org/2026.aacl-long.31/) · [BibTeX](https://aclanthology.org/2026.aacl-long.31.bib)
+If you use BusMA or its experimental code, please cite the AACL–IJCNLP 2026 paper. [ACL Anthology](https://aclanthology.org/2026.aacl-long.31/) · [Official BibTeX](https://aclanthology.org/2026.aacl-long.31.bib)
+
+```bibtex
+@inproceedings{peng-etal-2026-busma,
+  title     = "{B}us{MA}: A Bus Communication Substrate for Multi-Agent Systems",
+  author    = "Peng, Yanwen and Zhang, Delvin Ce and Wang, Xi and Aletras, Nikolaos",
+  booktitle = "Proceedings of the 15th International Joint Conference on Natural Language Processing and the 5th Conference of the {A}sia-Pacific Chapter of the {A}ssociation for {C}omputational {L}inguistics (Volume 1: Long Papers)",
+  year      = "2026",
+  pages     = "647--669",
+  publisher = "Association for Computational Linguistics",
+  doi       = "10.18653/2026.aacl-long.31",
+  url       = "https://aclanthology.org/2026.aacl-long.31/"
+}
+```

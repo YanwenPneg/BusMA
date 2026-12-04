@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use BusMA in your research, please cite the paper below."
+title: BusMA
+type: software
+repository-code: "https://github.com/YanwenPneg/BusMA"
+authors: &authors
+  - family-names: Peng
+    given-names: Yanwen
+  - family-names: Zhang
+    given-names: Delvin Ce
+  - family-names: Wang
+    given-names: Xi
+  - family-names: Aletras
+    given-names: Nikolaos
+preferred-citation:
+  type: conference-paper
+  title: "BusMA: A Bus Communication Substrate for Multi-Agent Systems"
+  authors: *authors
+  collection-title: "Proceedings of the 15th International Joint Conference on Natural Language Processing and the 5th Conference of the Asia-Pacific Chapter of the Association for Computational Linguistics (Volume 1: Long Papers)"
+  publisher:
+    name: Association for Computational Linguistics
+  year: 2026
+  month: 11
+  start: 647
+  end: 669
+  doi: "10.18653/2026.aacl-long.31"
+  url: "https://aclanthology.org/2026.aacl-long.31/"

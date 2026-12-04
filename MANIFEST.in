@@ -1,3 +1,4 @@
 include assets/busma-overview.png
 include .env.example
+include environment.yml CITATION.cff
 include examples/quickstart.py examples/figure_reader.txt
