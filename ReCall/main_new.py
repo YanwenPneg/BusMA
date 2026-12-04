@@ -46,13 +46,13 @@ def _extract_answer_from_final(final_resp) -> str:
     # 优先 final_answer
     fa = final_resp.get("final_answer") or final_resp.get("result") or ""
     if isinstance(fa, dict):
-        return fa.get("answer") or ""
+        return fa.get("answer", "")
 
     if isinstance(fa, str):
         # 终稿器输出通常是 JSON 字符串：{"reasoning":"...","answer":"..."}
         try:
             j = json.loads(fa)
-            return j.get("answer") or ""
+            return j.get("answer", "")
         except Exception:
             # 兜底：不是 JSON，则直接返回文本
             return fa

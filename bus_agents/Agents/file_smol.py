@@ -1,4 +1,5 @@
 from bus_agents.bus import Participant
+from bus_agents.utils.llm_interface import experiment_model
 import asyncio
 import os
 from typing import Any, Dict
@@ -7,7 +8,7 @@ from .peer_tool import AskPeer, run_worker
 
 import requests
 from smolagents import CodeAgent, OpenAIServerModel, Tool
-from bus_agents.Agents.scripts.visual_qa import visualizer
+from bus_agents.Agents.scripts.visual_qa import VisualQATool
 from bus_agents.Agents.scripts.text_inspector_tool import TextInspectorTool  # 可作为后续扩展工具
 
 # -----------------------------
@@ -15,12 +16,13 @@ from bus_agents.Agents.scripts.text_inspector_tool import TextInspectorTool  # �
 # -----------------------------
 def build_file_agent(bus, owner):
     model = OpenAIServerModel(
-        model_id="gemini-2.5-flash",
-        api_base=os.environ["OPENAI_BASE_URL"],
+        model_id=experiment_model("gemini-2.5-flash"),
+        api_base=os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1",
         api_key=os.environ["OPENAI_API_KEY"],
         temperature=1,
         # reasoning_effort="low",
     )
+    visualizer = VisualQATool(model=experiment_model("gemini-2.5-flash"), max_tokens=30000)
     text_limit = 100000
     ti_tool = TextInspectorTool(model, text_limit)
     AUTHORIZED_IMPORTS = [
@@ -82,6 +84,9 @@ class FileAgent(Participant):
             sub_task_for_model = sub_task + "\nAvailable teammates: " + ", ".join(peers)
         else:
             sub_task_for_model = sub_task
+        image_path = payload.get("parameters", {}).get("image_path")
+        if image_path and str(image_path) not in sub_task_for_model:
+            sub_task_for_model += f"\nImage path: {image_path}"
         result = await run_worker(self.agent, sub_task_for_model, task_id)
 
         reply = {"task_id": task_id, "sub_task": sub_task, "result": str(result)}

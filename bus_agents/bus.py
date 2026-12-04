@@ -1,5 +1,6 @@
 # bus.py
 import asyncio
+import inspect
 from contextvars import ContextVar
 import json
 import re
@@ -248,6 +249,28 @@ class Bus:
         self._refresh_peers()
         if self.verbose:
             print(f"Agent '{agent_name}' registered to bus")
+
+    def register_callable(self, agent_name, run, *, description=None):
+        """Attach a framework agent's sync or async run(question) entry point."""
+        class CallableAgent(Participant):
+            async def receive_message(self, envelope):
+                content = envelope["content"]
+                payload = content.get("payload", content)
+                question = next((payload[key] for key in ("sub_task", "message", "task") if key in payload), "")
+                if inspect.iscoroutinefunction(run):
+                    result = await run(question)
+                else:
+                    result = await asyncio.to_thread(run, question)
+                    if inspect.isawaitable(result):
+                        result = await result
+                if isinstance(result, dict) and ("receiver" in result or "calling" in result):
+                    return result
+                reply = {"result": result, "message": result, "task_id": envelope["task_id"]}
+                if envelope["sender"] in self.bus.agents:
+                    reply["receiver"] = envelope["sender"]
+                return reply
+
+        self.register_agent(agent_name, CallableAgent(), description=description)
 
     def unregister_agent(self, agent_name: str):
         self.agents.pop(agent_name, None)

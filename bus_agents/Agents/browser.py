@@ -1,11 +1,12 @@
 from bus_agents.bus import Participant
+from bus_agents.utils.llm_interface import experiment_model
 import asyncio
 import os
 from typing import Any, Dict
 
 from .peer_tool import AskPeer, run_worker
 
-import requests
+from bus_agents.tools.google_search.tool import Google_Search_Tool
 from smolagents import CodeAgent, OpenAIServerModel, Tool, ToolCallingAgent
 
 from bus_agents.Agents.scripts.text_inspector_tool import TextInspectorTool  # 可作为后续扩展工具
@@ -33,34 +34,18 @@ class GoogleSearchTool(Tool):
 
     def __init__(self):
         super().__init__()
-        self.api_key = os.getenv("GOOGLE_API_KEY")
-        self.cx = os.getenv("GOOGLE_CX")
-        self.base_url = "https://www.googleapis.com/customsearch/v1"
-        self.num_results = 5
+        self.backend = Google_Search_Tool()
 
     def forward(self, query: str) -> str:
-        try:
-            resp = requests.get(
-                self.base_url,
-                params={"q": query, "key": self.api_key, "cx": self.cx, "num": self.num_results},
-                timeout=30,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            items = data.get("items") or []
-            if not items:
-                return f"No results found for query: {query}"
-            lines = []
-            for i, it in enumerate(items[: self.num_results], 1):
-                title = it.get("title", "No title")
-                link = it.get("link", "")
-                snippet = it.get("snippet", "No description available")
-                lines.append(f"{i}. {title}\n   URL: {link}\n   {snippet}")
-            return "\n\n".join(lines)
-        except requests.RequestException as e:
-            return f"Error performing search: {e}"
-        except Exception as e:
-            return f"Unexpected error: {e}"
+        items = self.backend.execute(query=query, num_results=5)
+        if not items or items[0].get("error") == "No results found.":
+            return f"No results found for query: {query}"
+        if "error" in items[0]:
+            return f"Error performing search: {items[0]['error']}"
+        return "\n\n".join(
+            f"{i}. {item['title']}\n   URL: {item['link']}\n   {item['snippet']}"
+            for i, item in enumerate(items, 1)
+        )
 
 
 # -----------------------------
@@ -68,8 +53,8 @@ class GoogleSearchTool(Tool):
 # -----------------------------
 def build_surf_agent(bus, owner):
     model = OpenAIServerModel(
-        model_id="gemini-2.5-flash",
-        api_base=os.environ["OPENAI_BASE_URL"],
+        model_id=experiment_model("gemini-2.5-flash"),
+        api_base=os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1",
         api_key=os.environ["OPENAI_API_KEY"],
         temperature=1,
         # reasoning_effort="low",

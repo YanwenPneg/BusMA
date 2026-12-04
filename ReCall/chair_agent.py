@@ -113,7 +113,7 @@ class ChairAgent(Participant):
         self.reasoning_count = 0
         self.calling_count = 0
 
-        self.available_agents = available_agents or ["CodeAgent", "WebAgent", "ImageQAAgent"]
+        self.available_agents = list(available_agents or [])
 
         # 发送统计
         self.send_stats = {
@@ -169,7 +169,7 @@ class ChairAgent(Participant):
                 decision = json.loads(response)
             except (ValueError, TypeError):
                 decision = robust_parse_json(response) if isinstance(response, str) else {}
-            if isinstance(decision, dict):
+            if isinstance(decision, dict) and not decision.get("error"):
                 if "receiver" not in decision and "calling" in decision:
                     decision["receiver"] = decision.pop("calling")
                 receiver = decision.get("receiver")
@@ -195,7 +195,7 @@ class ChairAgent(Participant):
             if (self.reasoning_count + self.calling_count) >= self.max_steps:
                 final_obj = self.finalanswer()
                 fr = final_obj.get("reasoning") or "finalized (limit)"
-                ans = final_obj.get("answer") or final_obj.get("final_answer") or ""
+                ans = final_obj["answer"]
                 final_json = json.dumps({"reasoning": fr, "answer": ans}, ensure_ascii=False)
                 self.send_stats["submit"] += 1
                 self._log_terminal(self.name, ans or final_json)
@@ -246,7 +246,7 @@ class ChairAgent(Participant):
                 # 终稿（再走一次 LLM）
                 final_obj = self.finalanswer()
                 fr = final_obj.get("reasoning") or "finalized"
-                ans = final_obj.get("answer") or final_obj.get("final_answer") or ""
+                ans = final_obj["answer"]
                 final_json = json.dumps({"reasoning": fr, "answer": ans}, ensure_ascii=False)
                 step_output["message_type"] = "submit"
                 step_output["final_answer"] = final_json
@@ -287,7 +287,7 @@ class ChairAgent(Participant):
 
         for attempt in range(3):
             final_response = query_llm_gemini("", prompt, image_path=self.image_path)
-            if not isinstance(final_response, str) or not final_response.strip() or final_response.startswith("调用 Gemini LLM 出错:"):
+            if not isinstance(final_response, str) or not final_response.strip():
                 continue
             try:
                 parsed = json.loads(remove_markdown(extract_json_substring(final_response)))
@@ -298,7 +298,8 @@ class ChairAgent(Participant):
             if "answer" not in parsed and "final_answer" in parsed:
                 parsed["answer"] = parsed["final_answer"]
             parsed.setdefault("reasoning", "finalized")
-            parsed.setdefault("answer", final_response.strip())
+            if parsed.get("answer") is None or parsed["answer"] == "":
+                continue
             parsed.setdefault("final_answer", parsed["answer"])
             return parsed
         raise RuntimeError(f"{self.name} could not generate a final answer")

@@ -1,34 +1,10 @@
-import os
+import ast
 import json
 import re
-import ast
-from typing import Optional, Any, Dict
-from google import genai
-from google.genai import types
+from typing import Any, Dict
 
-# 初始化 Gemini 客户端
-from functools import lru_cache
+from bus_agents.utils.llm_interface import chat_json, experiment_model
 
-
-@lru_cache(maxsize=1)
-def get_client():
-    return genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(timeout=60000))
-
-def concatenate_messages(messages: list) -> str:
-    """
-    将 system 和 user 消息拼接成一个字符串。
-    """
-    role_mapping = {
-        "system": "系统",
-        "user": "用户",
-        "assistant": "助手"
-    }
-    concatenated = ""
-    for message in messages:
-        role = message.get("role", "")
-        role_cn = role_mapping.get(role.lower(), role)
-        concatenated += f"{role_cn}: {message.get('content', '')}\n"
-    return concatenated.strip()
 
 def parse_llm_response(content: str) -> Dict[str, Any]:
     """
@@ -129,74 +105,12 @@ def parse_llm_response(content: str) -> Dict[str, Any]:
     # But only if we really can't parse anything
     return {"raw_text": content, "parse_error": "Could not parse as JSON"}
 
-def query_llm_gemini(sys_prompt: str,
-                     user_prompt: str,
-                     model: str = "gemini-2.0-flash",
-                     image_path: Optional[str] = None,
-                     debug: bool = False) -> Dict[str, Any]:
-    """
-    调用 Gemini API 并智能解析返回结果。
-    
-    Args:
-        sys_prompt: 系统提示
-        user_prompt: 用户提示
-        model: 模型名称
-        image_path: 可选的图像路径
-        debug: 是否打印调试信息
-    
-    Returns:
-        解析后的字典，如果解析失败则包含 raw_text 和 parse_error
-    """
+def query_llm_gemini(sys_prompt, user_prompt, model=None, image_path=None, debug=False):
+    """Keep the ReCall worker's tolerant parser and historical model identifier."""
     try:
-        # 拼接 prompt
-        messages = [
-            {"role": "system", "content": sys_prompt},
-            {"role": "user", "content": user_prompt}
-        ]
-        prompt = concatenate_messages(messages)
-        
-        # 配置生成参数
-        generation_config = types.GenerateContentConfig(
-            response_mime_type='application/json',
-            temperature=1,
-        )
-        
-        # 处理图像（如果有）
-        if image_path and os.path.exists(image_path):
-            try:
-                uploaded_file = get_client().files.upload(file=image_path)
-                response = get_client().models.generate_content(
-                    model=model,
-                    contents=[uploaded_file, prompt],
-                    config=generation_config
-                )
-            except Exception as e:
-                print(f"图像处理出错: {e}")
-                response = get_client().models.generate_content(
-                    model=model,
-                    contents=prompt,
-                    config=generation_config
-                )
-        else:
-            response = get_client().models.generate_content(
-                model=model,
-                contents=prompt,
-                config=generation_config
-            )
-        
-        # 获取响应文本
-        content = response.text.strip()
-        
+        content = chat_json(sys_prompt, user_prompt, model=model or experiment_model("gemini-2.0-flash"), image_path=image_path, combined_prompt=True)
         if debug:
-            print(f"[DEBUG] Raw LLM response: {content[:200]}...")
-        
-        # 智能解析响应
-        parsed = parse_llm_response(content)
-        
-        if debug and "parse_error" in parsed:
-            print(f"[DEBUG] Parse error: {parsed['parse_error']}")
-        
-        return parsed
-        
-    except Exception as e:
-        return {"error": f"调用 Gemini LLM 出错: {e}"}
+            print(f"[DEBUG] Raw LLM response: {content[:200]}")
+        return parse_llm_response(content)
+    except Exception as exc:
+        return {"error": str(exc)}

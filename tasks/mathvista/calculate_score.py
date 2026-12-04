@@ -13,7 +13,7 @@ except:
 
 from tasks.utils import ResultAnalyzer
 
-from octotools.engine.gemini import ChatGemini
+from tasks.scoring_engine import ScoringEngine
 
 # Demos (pids = 852,  104,  824,  506,  540) from MathVista
 demo_prompt = """
@@ -221,7 +221,7 @@ if __name__ == "__main__":
     print("#"*50)
 
     # Initialize OpenAI engine
-    local_llm_engine = ChatGemini(model_string="gemini-2.0-flash", is_multimodal=False, enable_cache=True)
+    local_llm_engine = ScoringEngine()
     print(f"\nLocal OpenAI engine {local_llm_engine.model_string} initialized.\n")
 
     # Load the benchmark data

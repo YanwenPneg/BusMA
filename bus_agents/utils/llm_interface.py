@@ -1,11 +1,12 @@
-import os
+"""OpenAI-compatible transport for BusMA's text and vision models."""
 import base64
-import openai
-import logging
 import json
-from openai import OpenAI
-
+import os
 from functools import lru_cache
+from pathlib import Path
+
+from openai import OpenAI
+from PIL import Image
 
 
 @lru_cache(maxsize=1)
@@ -13,105 +14,59 @@ def get_client():
     return OpenAI(timeout=60.0, max_retries=0)
 
 
-def concatenate_messages(messages: list) -> str:
-    role_mapping = {
-        "system": "系统",
-        "user": "用户",
-        "assistant": "助手"
-    }
-    concatenated = ""
-    for message in messages:
-        role = role_mapping.get(message.get("role", ""), message.get("role", ""))
-        concatenated += f"{role}: {message.get('content', '')}\n"
-    return concatenated.strip()
+def experiment_model(default):
+    return os.getenv("BUSMA_MODEL") or default
 
 
-def is_model_reply(text: str) -> bool:
-    try:
-        parsed = json.loads(text)
-        return not (isinstance(parsed, dict) and parsed.get("error"))
-    except json.JSONDecodeError:
-        return False
+def reasoning_options(effort):
+    if not effort:
+        return {}
+    effort = os.getenv("BUSMA_REASONING_EFFORT", effort)
+    return {} if effort in ("", "omit") else {"reasoning_effort": effort}
 
 
-def query_llm(
-    sys_prompt: str,
-    user_prompt: str,
-    image_path: str = None,           # ✅ 新增参数，默认不传就是纯文本
-    model: str = "gemini-2.5-flash",
-    temperature: float = 1,
-    reasoning_effort= "low",
-    max_retries: int = 3
-) -> str:
-    """
-    调用 OpenAI ChatCompletion API 获取 LLM 的回复，支持可选图片输入，
-    并确保返回为合法 JSON。
-    """
+def image_data_url(path):
+    with Image.open(path) as image:
+        mime = Image.MIME[image.format]
+    data = base64.b64encode(Path(path).read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{data}"
 
-    # -------- 1. 构造 messages --------
-    # 情况 A：有图片且文件存在 -> 图文多模态
-    if image_path and os.path.exists(image_path):
-        with open(image_path, "rb") as f:
-            img_bytes = f.read()
-        img_b64 = base64.b64encode(img_bytes).decode("utf-8")
 
-        # content 使用数组形式：文本 + 图片
-        messages = [
-            {"role": "system", "content": sys_prompt},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": user_prompt},
-                    {
-                        "type": "image_url",
-                        "image_url": {
-                            # 这里假设是 png，你也可以判断后改成 image/jpeg
-                            "url": f"data:image/png;base64,{img_b64}"
-                        },
-                    },
-                ],
-            },
-        ]
+def chat_json(sys_prompt, user_prompt, *, model, image_path=None, temperature=1,
+              reasoning_effort=None, combined_prompt=False):
+    if combined_prompt:
+        # ReCall originally passed a single prompt with these role markers.
+        user_prompt = f"系统: {sys_prompt}\n用户: {user_prompt}".strip()
+        messages = []
     else:
-        # 情况 B：没有图片 -> 保持原来的纯文本形式
-        messages = [
-            {"role": "system", "content": sys_prompt},
-            {"role": "user", "content": user_prompt},
-        ]
+        messages = [{"role": "system", "content": sys_prompt}]
+    content = user_prompt
+    if image_path:
+        content = [{"type": "text", "text": user_prompt},
+                   {"type": "image_url", "image_url": {"url": image_data_url(image_path)}}]
+    messages.append({"role": "user", "content": content})
+    options = reasoning_options(reasoning_effort)
+    response = get_client().chat.completions.create(
+        model=model, messages=messages, temperature=temperature,
+        response_format={"type": "json_object"}, **options,
+    )
+    return (response.choices[0].message.content or "").strip()
 
-    if not (image_path and os.path.exists(image_path)):
-        prompt = concatenate_messages(messages) 
 
-    last_content = ""
-    for attempt in range(max_retries):
+def query_llm(sys_prompt, user_prompt, image_path=None, model=None,
+              temperature=1, reasoning_effort="low", max_retries=3):
+    last_error = None
+    for _ in range(max_retries):
         try:
-            response = get_client().chat.completions.create(
-                model=model,
-                messages=messages,
-                temperature=temperature,
-                reasoning_effort="low",
-                response_format={"type": "json_object"},
-            )
-
-            content = response.choices[0].message.content.strip()
-            print(content)
-            last_content = content
-
-            # 去掉可能的 ```json 包裹
-            if content.startswith("```json") and content.endswith("```"):
-                content = content[7:-3].strip()
-            elif content.startswith("```") and content.endswith("```"):
-                content = content[3:-3].strip()
-
-            if is_model_reply(content):
+            content = chat_json(sys_prompt, user_prompt, model=model or experiment_model("gemini-2.5-flash"), image_path=image_path,
+                                temperature=temperature, reasoning_effort=reasoning_effort)
+            if content.startswith("```") and content.endswith("```"):
+                content = content.removeprefix("```json").removeprefix("```")[:-3].strip()
+            parsed = json.loads(content)
+            if isinstance(parsed, dict) and not parsed.get("error"):
                 return content
-            else:
-                print("JSON 解析失败，原始输出如下：")
-                print(content)
-                logging.warning(
-                    f"Attempt {attempt+1}: Invalid JSON response:\n{content}"
-                )
-        except Exception as e:
-            logging.error(f"Attempt {attempt+1}: Error querying LLM: {e}")
-
-    raise RuntimeError("Model did not return valid JSON within the retry limit")
+            last_error = ValueError("Expected a JSON decision object")
+        except Exception as exc:
+            # SDK connection, timeout and response errors share the same bounded budget.
+            last_error = exc
+    raise RuntimeError("Model did not return valid JSON within the retry limit") from last_error

@@ -8,12 +8,12 @@ version = "0.1.0a1"
 description = "Message bus for multi-agent experiments"
 license-files = ["licenses/*", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.10"
-dependencies = ["python-dotenv", "google-genai>=1,<2", "regex", "requests", "wikipedia"]
+dependencies = ["python-dotenv", "openai>=1.70,<2", "octotoolkit==0.3.7", "pillow", "regex", "requests", "wikipedia"]
 
 [project.optional-dependencies]
-scoring = ["octotoolkit==0.3.7", "python-Levenshtein"]
+scoring = ["python-Levenshtein"]
 research = [
-  "smolagents[openai]==1.22.0", "openai>=1.70,<2", "python-dotenv", "pillow",
+  "smolagents[openai]==1.22.0",
   "datasets>=3.0,<4", "huggingface-hub<1", "tqdm", "pathvalidate",
   "google-search-results", "beautifulsoup4", "mammoth", "markdownify<1",
   "pandas<3", "pdfminer.six", "python-pptx", "SpeechRecognition", "puremagic",
@@ -21,8 +21,9 @@ research = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["busma", "ReCall*", "bus_agents*"]
+include = ["busma", "ReCall*", "bus_agents*", "tasks"]
 
 [tool.setuptools.package-data]
 ReCall = ["*.txt"]
 bus_agents = ["prompts/*.txt"]
+tasks = ["*/*.sh", "*/calculate_score.py"]

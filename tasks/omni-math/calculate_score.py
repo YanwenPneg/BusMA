@@ -5,7 +5,7 @@ import argparse
 import tqdm
 
 from pydantic import BaseModel
-from octotools.engine.gemini import ChatGemini
+from tasks.scoring_engine import ScoringEngine
 import re
 from typing import Any
 from pydantic import ValidationError
@@ -22,7 +22,7 @@ class BinaryAnswerVerification(BaseModel):
 
 class ResultScorer:
     def __init__(self, llm_engine=None):
-        self.llm_engine = llm_engine or ChatGemini(model_string="gemini-2.0-flash", is_multimodal=False, enable_cache=True)
+        self.llm_engine = llm_engine or ScoringEngine()
         print(f"\nLocal OpenAI engine {self.llm_engine.model_string} initialized.\n")
 
     # --- 辅助：把各种返回统一成 AnswerVerification ---

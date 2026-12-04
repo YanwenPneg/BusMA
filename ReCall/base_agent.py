@@ -86,11 +86,13 @@ def _normalize_decision(decision: dict) -> dict:
 
 # --------- Agent 实现 ---------
 from bus_agents.bus import Participant
+from bus_agents.tool_registry import ToolRegistry
 
 
 class BaseReCallAgent(Participant, ABC):
     # 让新 Bus 能检测到
     use_memory = True
+    tool_aliases = {}
 
     def __init__(
         self,
@@ -105,6 +107,7 @@ class BaseReCallAgent(Participant, ABC):
     ):
         self.name = name
         self.tools = tools or {}
+        self.tool_registry = ToolRegistry()
         self.max_iterations = max_iterations
         self.current_iteration = 0
         self.debug_print = debug_print
@@ -127,6 +130,18 @@ class BaseReCallAgent(Participant, ABC):
         self.current_task: Optional[str] = None
         self.sender: Optional[str] = None
         self.chair_agent_name: str = chair_agent_name
+        self.register_tools()
+
+    def register_tools(self):
+        'Register OctoTools instances with self.tool_registry in subclasses.'
+
+    def _tool_prompt(self):
+        names = list(self.tools)
+        for spec in self.tool_registry.get_tool_descriptions():
+            if spec["name"] not in self.tool_aliases:
+                names.append(json.dumps(spec, ensure_ascii=False))
+        return ", ".join(names) or "None"
+
 
 
     # ----- Prompt -----
@@ -184,7 +199,7 @@ class BaseReCallAgent(Participant, ABC):
             agent_name=self.name,
             chair_name=self.bus.role_name('chair') or self.chair_agent_name,
             task=self.current_task or "No task assigned",
-            tools=", ".join(self.tools.keys()) if self.tools else "None",
+            tools=self._tool_prompt(),
             available_agents=", ".join(self.available_agents) if self.show_peers and self.available_agents else "None",
             remaining_iterations=remaining,
             max_iterations=self.max_iterations,
@@ -197,7 +212,7 @@ class BaseReCallAgent(Participant, ABC):
     async def execute_tool(self, tool_name: str, parameters: Dict[str, Any]) -> Any:
         """执行工具并存储结果，同时写入 conversation_history（observation）。"""
         result_pack: Dict[str, Any]
-        if tool_name not in self.tools:
+        if tool_name not in self.tools and self.tool_registry.get_tool(tool_name) is None:
             result_pack = {"error": f"Tool '{tool_name}' not found"}
             self.tool_results.append({"tool": tool_name, "parameters": parameters, "result": result_pack})
             # 记录 observation
@@ -208,9 +223,11 @@ class BaseReCallAgent(Participant, ABC):
             self._trim_conv_history()
             return result_pack
 
-        tool = self.tools[tool_name]
+        tool = self.tools.get(tool_name)
         try:
-            if asyncio.iscoroutinefunction(tool):
+            if tool is None:
+                out = await asyncio.to_thread(self.tool_registry.execute_tool, tool_name, parameters)
+            elif asyncio.iscoroutinefunction(tool):
                 out = await tool(**parameters)
             else:
                 out = tool(**parameters)
@@ -282,7 +299,9 @@ class BaseReCallAgent(Participant, ABC):
             response = await asyncio.to_thread(query_llm_gemini, sys_prompt, user_prompt)
             decision = _normalize_decision(_robust_parse_llm_output(response))
             action = decision.get("action")
-            if (action == "act" and decision.get("tool") in self.tools
+            tool_name = decision.get("tool")
+            if (action == "act" and isinstance(tool_name, str)
+                    and (tool_name in self.tools or self.tool_registry.get_tool(tool_name) is not None)
                     or action == "call" and decision.get("receiver") in self.available_agents
                     or action == "complete"):
                 break

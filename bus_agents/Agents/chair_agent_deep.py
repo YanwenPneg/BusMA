@@ -79,7 +79,7 @@ class ChairAgent(Participant):
         self.last_response: Dict[str, Any] = {}
         self.task_complete = False
         self.timeout_seconds = 600
-        self.available_agents = ["CodeAgent", "BrowserAgent", "FileAgent"]
+        self.available_agents = []
 
         if hasattr(self.bus, 'register_agent'):
             self.bus.register_agent(name, self)
@@ -204,16 +204,19 @@ class ChairAgent(Participant):
         if self.image_path:
             prompt = f"Note: The task involved an image at: {self.image_path}\n\n{prompt}"
         sys_prompt = "You are an intelligent agent providing a final comprehensive answer."
-        final_response = query_llm(sys_prompt, prompt)
-        try:
-            parsed = json.loads(final_response)
-        except (TypeError, ValueError):
-            return {"final_answer": final_response}
-        if isinstance(parsed, dict) and parsed.get("error"):
-            raise RuntimeError(str(parsed["error"]))
-        if isinstance(parsed, dict) and "final_answer" in parsed:
-            return parsed
-        return {"final_answer": final_response}
+        for _ in range(3):
+            final_response = query_llm(sys_prompt, prompt)
+            try:
+                parsed = json.loads(final_response)
+            except (TypeError, ValueError):
+                parsed = {}
+            if isinstance(parsed, dict) and not parsed.get("error"):
+                answer = parsed.get("final_answer", parsed.get("answer"))
+                if answer is not None and answer != "":
+                    parsed["final_answer"] = answer
+                    return parsed
+            prompt += "\nReturn the answer in the final_answer field of a JSON object."
+        raise RuntimeError(f"{self.name} could not generate a final answer")
 
     async def run(self, task: str, image_path: Optional[str] = None) -> Dict[str, Any]:
         self.conversation_memory = []
