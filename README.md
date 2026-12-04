@@ -106,18 +106,18 @@ python examples/quickstart.py
 
 ### Run and score one GPQA question
 
-Download the pinned OctoTools data, run row 100 (the first row in the paper's GPQA evaluation window), then score the saved prediction. The GPQA judge needs structured JSON outputs. Set `BUSMA_SCORING_MODEL` in `.env` if you use a separate judge. On Windows PowerShell, use `curl.exe` for the download.
+The checkout includes the inputs used for all 12 benchmarks in Table 3. Unpack the bundled GPQA file, run row 100 (the first question in the paper's evaluation window), then score the prediction. The GPQA judge needs structured JSON outputs. Set `BUSMA_SCORING_MODEL` in `.env` if you use a separate judge. [Bundled GPQA archive](tasks/gpqa/data/data.zip) · [All benchmark inputs and launchers](tasks/README.md)
 
 ```bash
-curl -fL --create-dirs -o data/gpqa.json https://raw.githubusercontent.com/octotools/octotools/c773f839fb90ce906c153dd6e80d80bbc01ad234/tasks/gpqa/data/data.json
-python tasks/solve_new.py --task gpqa --data_file data/gpqa.json --index 100 --original-tools --output_types direct --max_time 300 --output_json_dir results/gpqa-one --log_dir logs/gpqa-one
-python tasks/gpqa/calculate_score.py --data_file data/gpqa.json --result_dir results/gpqa-one --response_type direct_output
+python -m tasks.prepare_data gpqa
+python tasks/solve_new.py --task gpqa --data_file tasks/gpqa/data/data.json --index 100 --original-tools --output_types direct --max_time 300 --output_json_dir results/gpqa-one --log_dir logs/gpqa-one
+python tasks/gpqa/calculate_score.py --data_file tasks/gpqa/data/data.json --result_dir results/gpqa-one --response_type direct_output
 ```
 
-Open `results/gpqa-one/output_100.json` for the answer and `results/gpqa-one/final_scores_direct_output.json` for the score. A fresh run on this one question has `total` equal to 1. To run the paper's full GPQA sample, use the batch launcher with the same download:
+Open `results/gpqa-one/output_100.json` for the answer and `results/gpqa-one/final_scores_direct_output.json` for the score. A fresh run on this one question has `total` equal to 1. The batch launcher runs all 200 questions in the paper's GPQA sample.
 
 ```bash
-DATA_FILE=data/gpqa.json THREADS=1 RUN_LABEL=gpqa-200 bash tasks/gpqa/gemini.sh
+THREADS=1 RUN_LABEL=gpqa-200 bash tasks/gpqa/gemini.sh
 ```
 
 ### Run DeepResearch and score GAIA
@@ -128,10 +128,10 @@ Try the DeepResearch team on one question using the bundled figure. This calls y
 python -m bus_agents.Main_deep "Which four communication intents appear in the figure?" --image-path assets/busma-overview.png --original-tools
 ```
 
-For the full validation run, set `HF_TOKEN` in `.env` to a token with dataset access. Set `GOOGLE_API_KEY` and `GOOGLE_CX` for workers that use Google Custom Search. The runner downloads the questions and attachments. The scorer reads the saved predictions and prints the correct count, total and accuracy overall and for each level. [GAIA dataset used by the runner](https://huggingface.co/datasets/smolagents/GAIA-annotated)
+For the full validation run, point `--data-dir` at your GAIA snapshot. It should contain `2023/validation/` with the metadata and referenced attachments. To obtain a copy, accept the authors' access conditions on Hugging Face. Set `GOOGLE_API_KEY` and `GOOGLE_CX` for Google Custom Search. The scorer reports accuracy overall and by difficulty. [Official GAIA dataset](https://huggingface.co/datasets/gaia-benchmark/GAIA) · [GAIA setup and scoring](tasks/README.md#table-4--gaia-validation)
 
 ```bash
-python -m bus_agents.Main_gaia --set-to-run validation --concurrency 1 --original-tools --run-name gaia-validation
+python -m bus_agents.Main_gaia --data-dir data/gaia --set-to-run validation --concurrency 1 --original-tools --run-name gaia-validation
 python -m tasks.score_gaia output/validation/gaia-validation.jsonl
 ```
 
@@ -181,6 +181,10 @@ In your agent's `register_tools()`, register each OctoTools instance with `self.
 ## Acknowledgments
 
 We thank the **OctoTools** authors for releasing their tool interface, benchmark inputs and scoring scripts. BusMA's search and image QA tools use the OctoTools interface, and the Table 3 experiments adapt its task evaluators. [OctoTools project](https://octotools.github.io/) · [Source code](https://github.com/octotools/octotools) · [Paper](https://arxiv.org/abs/2502.11271) · [Third-party notices and licenses](THIRD_PARTY_NOTICES.md)
+
+## License
+
+BusMA's original code is licensed under Apache 2.0. The benchmark data, paper figure and third-party components retain their respective terms. [Apache License 2.0](LICENSE) · [Dataset credits and third-party licenses](THIRD_PARTY_NOTICES.md)
 
 ## Citation
 

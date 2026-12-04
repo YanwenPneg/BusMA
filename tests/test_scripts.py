@@ -18,6 +18,35 @@ class FixtureRows(list):
 
 
 class ScriptTests(unittest.TestCase):
+    def test_local_gaia_metadata_and_attachments(self):
+        source = {"task_id": "sample", "Question": "Read the attachment.", "Level": 2,
+                  "Final answer": "42", "file_name": "answer.txt", "annotation": "kept"}
+        with TemporaryDirectory() as directory, patch.object(
+            gaia, "snapshot_download", side_effect=AssertionError("unexpected download")
+        ):
+            base = Path(directory)
+            for file_format in ("jsonl", "parquet"):
+                with self.subTest(file_format=file_format):
+                    split = base / file_format / "validation"
+                    split.mkdir(parents=True)
+                    attachment = split / "answer.txt"
+                    attachment.write_text("42", encoding="utf-8")
+                    rows = [source, {**source, "task_id": "no-file", "file_name": ""}]
+                    if file_format == "jsonl":
+                        (split / "metadata.jsonl").write_text(
+                            "\n".join(json.dumps(row) for row in rows), encoding="utf-8"
+                        )
+                    else:
+                        gaia.datasets.Dataset.from_list(rows).to_parquet(str(split / "metadata.parquet"))
+                    dataset = gaia.load_gaia_dataset(False, "validation", file_format, base)
+                    self.assertEqual(dataset[0], {"task_id": "sample", "question": source["Question"],
+                        "true_answer": "42", "task": "2", "annotation": "kept",
+                        "file_name": str(attachment.resolve()), "file_path": str(attachment.resolve())})
+                    self.assertIsNone(dataset[1]["file_name"])
+                    attachment.unlink()
+                    with self.assertRaisesRegex(FileNotFoundError, "sample"):
+                        gaia.load_gaia_dataset(False, "validation", file_format, base)
+
     def test_benchmark_cli_saves_scoring_fields_after_a_recovered_decision(self):
         with TemporaryDirectory() as directory:
             path = Path(directory)

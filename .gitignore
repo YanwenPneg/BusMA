@@ -18,6 +18,17 @@ output_*.json
 history.jsonl
 stats.json
 data/
+!/tasks/*/data/
+/tasks/*/data/*
+!/tasks/*/data/data.json
+!/tasks/*/data/images/
+/tasks/*/data/images/*
+/tasks/*/data/images/**/*
+!/tasks/*/data/images/**/
+!/tasks/*/data/images/**/*.jpg
+!/tasks/*/data/images/**/*.png
+/tasks/gpqa/data/data.json
+!/tasks/gpqa/data/data.zip
 downloads_folder/
 final_generated_code.py
 cache/

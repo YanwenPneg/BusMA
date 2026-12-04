@@ -2,3 +2,7 @@ include assets/busma-overview.png
 include .env.example
 include environment.yml CITATION.cff
 include examples/quickstart.py examples/figure_reader.txt
+include tasks/*/data/data.json tasks/*/data/images/*.jpg tasks/*/data/images/*.png
+include tasks/hallusion-vd/data/images/*/*.png
+exclude tasks/gpqa/data/data.json
+include tasks/gpqa/data/data.zip

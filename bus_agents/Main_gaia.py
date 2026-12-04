@@ -25,6 +25,7 @@ def parse_args():
     p.add_argument("--concurrency", type=int, default=8)
     p.add_argument("--run-name", type=str, default="busma-gaia-4")
     p.add_argument("--set-to-run", type=str, default="validation", choices=["validation", "test"])
+    p.add_argument("--data-dir", type=Path, help="Read an existing GAIA snapshot locally, e.g. data/gaia.")
     p.add_argument("--use-raw-dataset", action="store_true")
     p.add_argument("--debug", action="store_true")
     p.add_argument("--year", type=str, default="2023")
@@ -33,7 +34,7 @@ def parse_args():
 
 
 def _ensure_gaia_local(use_raw: bool) -> Path:
-    local_dir = Path("data/gaia").resolve()
+    local_dir = Path("data/gaia-raw" if use_raw else "data/gaia").resolve()
     local_dir.mkdir(parents=True, exist_ok=True)
     repo_id = "gaia-benchmark/GAIA" if use_raw else "smolagents/GAIA-annotated"
     dst = snapshot_download(
@@ -48,25 +49,33 @@ def _ensure_gaia_local(use_raw: bool) -> Path:
     return base
 
 
-def load_gaia_dataset(use_raw_dataset: bool, set_to_run: str, year: str) -> datasets.Dataset:
-    base = _ensure_gaia_local(use_raw_dataset)
-    gaia_py = base / "GAIA.py"
-    if not gaia_py.exists():
-        raise FileNotFoundError(f"GAIA.py not found at: {gaia_py}")
+def load_gaia_dataset(use_raw_dataset: bool, set_to_run: str, year: str,
+                      data_dir: Optional[Path] = None) -> datasets.Dataset:
+    base = Path(data_dir or ("data/gaia-raw" if use_raw_dataset else "data/gaia")).resolve()
+    split_dir = base / year / set_to_run
+    if data_dir is None and not any((split_dir / name).is_file()
+                                    for name in ("metadata.jsonl", "metadata.parquet")):
+        split_dir = _ensure_gaia_local(use_raw_dataset) / year / set_to_run
+    metadata = split_dir / "metadata.jsonl"
+    if metadata.is_file():
+        with metadata.open(encoding="utf-8") as records:
+            rows = [json.loads(line) for line in records if line.strip()]
+    elif metadata.with_suffix(".parquet").is_file():
+        rows = datasets.Dataset.from_parquet(str(metadata.with_suffix(".parquet"))).to_list()
+    else:
+        raise FileNotFoundError(f"Expected metadata.jsonl or metadata.parquet in {split_dir}")
 
-    dataset_name = f"{year}_all"
-    ds = datasets.load_dataset(str(gaia_py), name=dataset_name, split=set_to_run, trust_remote_code=True)
-    ds = ds.rename_columns({"Question": "question", "Final answer": "true_answer", "Level": "task"})
-
-    def _abs_path(row):
-        fn = (row.get("file_name") or "").strip()
-        if fn:
-            row["file_name"] = str((base / year / set_to_run / fn).resolve())
-        else:
-            row["file_name"] = None
-        return row
-
-    return ds.map(_abs_path)
+    for row in rows:
+        name = (row.get("file_name") or "").strip()
+        attachment = (split_dir / name).resolve() if name else None
+        if attachment and (not attachment.is_relative_to(split_dir) or not attachment.is_file()):
+            raise FileNotFoundError(f"Invalid or missing GAIA attachment for task {row['task_id']}: {name}")
+        row["file_name"] = str(attachment) if attachment else None
+        row["file_path"] = row["file_name"] or ""
+        row["task"] = str(row.pop("Level"))
+        row["question"] = row.pop("Question")
+        row["true_answer"] = row.pop("Final answer")
+    return datasets.Dataset.from_list(rows)
 
 
 def _append_jsonl(path: Path, obj: Dict) -> None:
@@ -146,7 +155,7 @@ def answer_one(example: Dict, debug: bool, original_tools: bool = False) -> Dict
 def main():
     args = parse_args()
 
-    eval_ds = load_gaia_dataset(args.use_raw_dataset, args.set_to_run, args.year)
+    eval_ds = load_gaia_dataset(args.use_raw_dataset, args.set_to_run, args.year, args.data_dir)
     answers_file = Path(f"output/{args.set_to_run}/{args.run_name}.jsonl")
     done = _load_done_questions(answers_file)
 

@@ -20,6 +20,9 @@ if ! [[ $threads =~ ^[1-9][0-9]*$ && $first =~ ^(0|[1-9][0-9]*)$ && $last =~ ^(0
     exit 2
 fi
 export PYTHONPATH="$project_dir/..${PYTHONPATH:+:$PYTHONPATH}"
+if [[ $task == gpqa && -z ${DATA_FILE:-} && ! -e $data_file ]]; then
+    python -m tasks.prepare_data gpqa --data-dir "$task_dir/data"
+fi
 python -c 'import json, sys
 with open(sys.argv[1], encoding="utf-8") as f:
     size = len(json.load(f))

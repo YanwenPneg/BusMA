@@ -2,6 +2,7 @@ cff-version: 1.2.0
 message: "If you use BusMA in your research, please cite the paper below."
 title: BusMA
 type: software
+license: Apache-2.0
 repository-code: "https://github.com/YanwenPneg/BusMA"
 authors: &authors
   - family-names: Peng

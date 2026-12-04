@@ -9,48 +9,42 @@ Create and activate the environment, install `.[research,scoring]`, and configur
 
 | Domain | Benchmark | Run and score | Score existing predictions |
 | --- | --- | --- | --- |
-| Visual reasoning | AlgoPuzzleVQA | [Bus.sh](algopuzzlevqa/Bus.sh) · [gemini.sh](algopuzzlevqa/gemini.sh) | [Score](algopuzzlevqa/calculate_score.py) |
-| Visual reasoning | Hallusion-VD | [gemini.sh](hallusion-vd/gemini.sh) | [Score](hallusion-vd/calculate_score.py) |
-| Visual reasoning | PuzzleVQA | [gemini.sh](puzzlevqa/gemini.sh) | [Score](puzzlevqa/calculate_score.py) |
-| Visual reasoning | VQA 2.0 | [gemini.sh](vqav2/gemini.sh) | [Score](vqav2/calculate_score.py) |
-| Mathematical reasoning | CLEVR-Math | [Bus.sh](clevr-math/Bus.sh) · [gemini.sh](clevr-math/gemini.sh) | [Score](clevr-math/calculate_score.py) |
-| Mathematical reasoning | Game of 24 | [Bus.sh](gameof24/Bus.sh) · [gemini.sh](gameof24/gemini.sh) | [Score](gameof24/calculate_score.py) |
-| Mathematical reasoning | MathVista | [Bus.sh](mathvista/Bus.sh) · [gemini.sh](mathvista/gemini.sh) | [Score](mathvista/calculate_score.py) |
-| Mathematical reasoning | Omni-MATH | [Bus.sh](omni-math/Bus.sh) · [gemini.sh](omni-math/gemini.sh) | [Score](omni-math/calculate_score.py) |
-| Knowledge retrieval | GPQA | [gemini.sh](gpqa/gemini.sh) | [Score](gpqa/calculate_score.py) |
-| Knowledge retrieval | HotpotQA | [gemini.sh](hotpotqa/gemini.sh) | [Score](hotpotqa/calculate_score.py) |
-| Knowledge retrieval | MMLU-Pro | [gemini.sh](mmlu-pro/gemini.sh) | [Score](mmlu-pro/calculate_score.py) |
-| Knowledge retrieval | SciFIBench | [gemini.sh](scifibench/gemini.sh) | [Score](scifibench/calculate_score.py) |
+| Visual reasoning | [AlgoPuzzleVQA](algopuzzlevqa/data/) | [Bus.sh](algopuzzlevqa/Bus.sh) · [gemini.sh](algopuzzlevqa/gemini.sh) | [Score](algopuzzlevqa/calculate_score.py) |
+| Visual reasoning | [Hallusion-VD](hallusion-vd/data/) | [gemini.sh](hallusion-vd/gemini.sh) | [Score](hallusion-vd/calculate_score.py) |
+| Visual reasoning | [PuzzleVQA](puzzlevqa/data/) | [gemini.sh](puzzlevqa/gemini.sh) | [Score](puzzlevqa/calculate_score.py) |
+| Visual reasoning | [VQA 2.0](vqav2/data/) | [gemini.sh](vqav2/gemini.sh) | [Score](vqav2/calculate_score.py) |
+| Mathematical reasoning | [CLEVR-Math](clevr-math/data/) | [Bus.sh](clevr-math/Bus.sh) · [gemini.sh](clevr-math/gemini.sh) | [Score](clevr-math/calculate_score.py) |
+| Mathematical reasoning | [Game of 24](gameof24/data/) | [Bus.sh](gameof24/Bus.sh) · [gemini.sh](gameof24/gemini.sh) | [Score](gameof24/calculate_score.py) |
+| Mathematical reasoning | [MathVista](mathvista/data/) | [Bus.sh](mathvista/Bus.sh) · [gemini.sh](mathvista/gemini.sh) | [Score](mathvista/calculate_score.py) |
+| Mathematical reasoning | [Omni-MATH](omni-math/data/) | [Bus.sh](omni-math/Bus.sh) · [gemini.sh](omni-math/gemini.sh) | [Score](omni-math/calculate_score.py) |
+| Knowledge retrieval | [GPQA](gpqa/data/) | [gemini.sh](gpqa/gemini.sh) | [Score](gpqa/calculate_score.py) |
+| Knowledge retrieval | [HotpotQA](hotpotqa/data/) | [gemini.sh](hotpotqa/gemini.sh) | [Score](hotpotqa/calculate_score.py) |
+| Knowledge retrieval | [MMLU-Pro](mmlu-pro/data/) | [gemini.sh](mmlu-pro/gemini.sh) | [Score](mmlu-pro/calculate_score.py) |
+| Knowledge retrieval | [SciFIBench](scifibench/data/) | [gemini.sh](scifibench/gemini.sh) | [Score](scifibench/calculate_score.py) |
 
-### Prepare the inputs
+### Use the bundled inputs
 
-For ten benchmarks, use the `tasks/<benchmark>/data/` directory from the pinned OctoTools revision below. Their `data.json` files match the research checkout byte for byte. Keep any adjacent image directories. The solver resolves relative image paths against the JSON file. [OctoTools benchmark data](https://github.com/octotools/octotools/tree/c773f839fb90ce906c153dd6e80d80bbc01ad234/tasks)
+Each benchmark launcher reads `tasks/<benchmark>/data/data.json` and resolves images relative to that file. The Git checkout and source distribution include all 12 inputs and 1,440 images. The Python wheel contains the framework, experiment runners and scorers. Use the checkout for the paper runs.
 
-```bash
-# Example for a single benchmark. Add other task directories to the sparse checkout as needed.
-git clone --filter=blob:none --sparse https://github.com/octotools/octotools.git octotools-data
-git -C octotools-data checkout c773f839fb90ce906c153dd6e80d80bbc01ad234
-git -C octotools-data sparse-checkout set tasks/gpqa/data tasks/omni-math/data
-```
+The files preserve the row order, IDs, prompts and image paths from the BusMA research branch `recall-true` at `8666e866`, including the original HotpotQA and Omni-MATH formatting. AlgoPuzzleVQA row 285 uses the matching `colour_hue_0015.jpg` recovered from the same research repository at `a8bb722b`. [Dataset credits and terms](../THIRD_PARTY_NOTICES.md#benchmark-data)
 
-Two benchmarks have BusMA-specific inputs. For Omni-MATH, the research input doubles each literal dollar sign in the OctoTools question, query and answer fields. For HotpotQA, use the official training JSON in its original order. The preparation script assigns row IDs and appends the original short-answer instruction. [HotpotQA training data](https://hotpotqa.github.io/) · [Preparation script](prepare_data.py)
+GPQA follows its authors' distribution convention. The batch launcher unpacks the local password-protected archive on first use. For a single question, unpack it with the command below. [GPQA archive](gpqa/data/data.zip) · [Authors' distribution notes](https://github.com/idavidrein/gpqa#dataset-download)
 
 ```bash
-python -m tasks.prepare_data omni-math octotools-data/tasks/omni-math/data/data.json tasks/omni-math/data/data.json
-python -m tasks.prepare_data hotpotqa /path/to/hotpot_train_v1.1.json tasks/hotpotqa/data/data.json
+python -m tasks.prepare_data gpqa
 ```
 
 ### Run and score
 
 ```bash
 # Run one item with the benchmark solver
-python tasks/solve_new.py --data_file /path/to/data.json --index 100 --original-tools
+python tasks/solve_new.py --task gpqa --data_file tasks/gpqa/data/data.json --index 100 --original-tools
 
 # Run the full batch and score it
-DATA_FILE=octotools-data/tasks/gpqa/data/data.json THREADS=1 RUN_LABEL=my-gpqa-run bash tasks/gpqa/gemini.sh
+THREADS=1 RUN_LABEL=my-gpqa-run bash tasks/gpqa/gemini.sh
 
 # Score the saved predictions again
-python tasks/gpqa/calculate_score.py --data_file octotools-data/tasks/gpqa/data/data.json \
+python tasks/gpqa/calculate_score.py --data_file tasks/gpqa/data/data.json \
     --result_dir tasks/gpqa/results/my-gpqa-run --response_type direct_output
 ```
 
@@ -61,7 +55,7 @@ python tasks/gpqa/calculate_score.py --data_file octotools-data/tasks/gpqa/data/
 ```bash
 BUSMA_MODEL=your-text-model-id BUSMA_TEXT_ONLY_CHAIR=1 BUSMA_VISION_MODEL=your-vision-model-id \
 BUSMA_SCORING_MODEL=your-judge-model-id BUSMA_REASONING_EFFORT=omit \
-DATA_FILE=/path/to/data.json THREADS=1 RUN_LABEL=my-mathvista-run bash tasks/mathvista/Bus.sh
+THREADS=1 RUN_LABEL=my-mathvista-run bash tasks/mathvista/Bus.sh
 ```
 
 **Script provenance.** In research revision `8666e866` on `recall-true`, the five `Bus.sh` files already used the ReCall three-worker solver. The twelve `gemini.sh` profiles retain their historical file names, run labels, parallel job counts and timeouts. Their original target was an earlier `solve.py` with smolagents workers. This release runs those profiles with the [ReCall solver](solve_new.py) and `--original-tools`. It uses the Appendix C.4 limits of ten iterations for the Chair and five for each worker. Model selection comes from the environment.
@@ -70,10 +64,12 @@ DATA_FILE=/path/to/data.json THREADS=1 RUN_LABEL=my-mathvista-run bash tasks/mat
 
 ## Table 4 · GAIA validation
 
-Give `HF_TOKEN` access to the selected GAIA dataset. The [GAIA runner](../bus_agents/Main_gaia.py) records each prediction with its task ID, reference answer and difficulty level. The [scoring command](score_gaia.py) uses the original [GAIA exact-match function](../bus_agents/Agents/scripts/gaia_scorer.py) and reports correct counts, denominators and accuracy overall and by level.
+Point `--data-dir` at a GAIA snapshot you have access to. The runner reads `2023/validation/metadata.jsonl` or `metadata.parquet` and the attachments in the same directory. The official terms restrict redistribution, so GAIA stays in your local checkout. If you need a snapshot, accept the terms on the official dataset page, set `HF_TOKEN` for that account, and replace `--data-dir data/gaia` with `--use-raw-dataset` to download it on the first run. [Official access and terms](https://huggingface.co/datasets/gaia-benchmark/GAIA)
+
+The runner records each prediction with its task ID, reference answer and difficulty level. The scoring command uses the original GAIA exact-match function and reports correct counts, denominators and accuracy overall and by level. [GAIA runner](../bus_agents/Main_gaia.py) · [Scoring command](score_gaia.py) · [Answer matcher](../bus_agents/Agents/scripts/gaia_scorer.py)
 
 ```bash
-python -m bus_agents.Main_gaia --set-to-run validation --concurrency 1 --original-tools --run-name paper
+python -m bus_agents.Main_gaia --data-dir data/gaia --set-to-run validation --concurrency 1 --original-tools --run-name paper
 python -m tasks.score_gaia output/validation/paper.jsonl
 ```
 
