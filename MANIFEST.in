@@ -1,2 +1,3 @@
 include assets/busma-overview.png
 include .env.example
+include examples/quickstart.py examples/figure_reader.txt
