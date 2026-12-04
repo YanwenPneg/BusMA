@@ -1,5 +1,6 @@
 """ReCall image QA using the experiment's OctoTools visual tool."""
 import asyncio
+import os
 from pathlib import Path
 
 from bus_agents.tools.vqa.tool import Image_QA_Tool
@@ -19,8 +20,9 @@ class ImageQAAgent(BaseReCallAgent):
         self.current_image_path = None
 
     def register_tools(self):
-        self.tool_registry.register_tool(Image_QA_Tool(model_string=experiment_model("gemini-2.0-flash"), system_prompt=None,
-                                                     temperature=None, reasoning_effort=None))
+        model = os.getenv("BUSMA_VISION_MODEL") or experiment_model("gemini-2.0-flash")
+        tool = Image_QA_Tool(model_string=model, system_prompt=None, temperature=None, reasoning_effort=None)
+        self.tool_registry.register_tool(tool)
 
     async def image_understanding_tool(self, image_path: str, query: str) -> dict:
         tool = self.tool_registry.get_tool("Image_QA_Tool")

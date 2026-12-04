@@ -182,7 +182,7 @@ class ResultScorer:
 
 def load_data(data_file, result_dir, response_type):
     # Load the benchmark data
-    with open(data_file, 'r') as f:
+    with open(data_file, 'r', encoding='utf-8') as f:
         # convert the benchmark data to a dictionary
         benchmark_data = {data["pid"]: data for data in json.load(f)}
     
@@ -190,7 +190,7 @@ def load_data(data_file, result_dir, response_type):
     results = {}
     for file in os.listdir(result_dir):
         if file.endswith(".json") and "output_" in file:
-            with open(os.path.join(result_dir, file), 'r') as f:
+            with open(os.path.join(result_dir, file), 'r', encoding='utf-8') as f:
                 result = json.load(f)
             
             # Get the index of the result
@@ -245,7 +245,7 @@ if __name__ == "__main__":
 
     # Save detailed results
     output_file = os.path.join(args.result_dir, args.output_file)
-    with open(output_file, 'w') as f:
+    with open(output_file, 'w', encoding='utf-8') as f:
         json.dump(results, f, indent=4)
         print(f"\nResults saved to {output_file}")
 
@@ -294,6 +294,6 @@ if __name__ == "__main__":
 
     # Save the scores
     score_file = os.path.join(args.result_dir, f"final_scores_{args.response_type}.json")
-    with open(score_file, 'w') as f:
+    with open(score_file, 'w', encoding='utf-8') as f:
         json.dump(scores, f, indent=4)
         print(f"Scores saved to {score_file}")

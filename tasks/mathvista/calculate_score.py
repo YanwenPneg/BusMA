@@ -225,7 +225,7 @@ if __name__ == "__main__":
     print(f"\nLocal OpenAI engine {local_llm_engine.model_string} initialized.\n")
 
     # Load the benchmark data
-    with open(args.data_file, 'r') as f:
+    with open(args.data_file, 'r', encoding='utf-8') as f:
         benchmark_data = json.load(f)
     # convert the benchmark data to a dictionary
     benchmark_data = {data["pid"]: data for data in benchmark_data}
@@ -234,7 +234,7 @@ if __name__ == "__main__":
     results = {}
     for file in os.listdir(args.result_dir):
         if file.endswith(".json") and "output_" in file:
-            with open(os.path.join(args.result_dir, file), 'r') as f:
+            with open(os.path.join(args.result_dir, file), 'r', encoding='utf-8') as f:
                 result = json.load(f)
         
             index = file.replace(".json", "").replace("output_", "") # "0", "1", "2", ...
@@ -281,7 +281,7 @@ if __name__ == "__main__":
 
     # Save the results
     output_file = os.path.join(args.result_dir, args.output_file)
-    with open(output_file, 'w') as f:
+    with open(output_file, 'w', encoding='utf-8') as f:
         json.dump(results, f, indent=4)
         print(f"\nResults saved to {output_file}")
 
@@ -330,6 +330,6 @@ if __name__ == "__main__":
         
     # Save the scores
     score_file = os.path.join(args.result_dir, f"final_scores_{args.response_type}.json")
-    with open(score_file, 'w') as f:
+    with open(score_file, 'w', encoding='utf-8') as f:
         json.dump(scores, f, indent=4)
         print(f"Scores saved to {score_file}")

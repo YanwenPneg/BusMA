@@ -8,26 +8,31 @@
 <p align="center">
   <a href="https://aclanthology.org/2026.aacl-long.31/">AACL–IJCNLP 2026 paper</a> ·
   <a href="https://aclanthology.org/2026.aacl-long.31.bib">BibTeX</a> ·
+  <a href="tasks/README.md">Reproduce the experiments</a> ·
   <a href="#quickstart">Quickstart</a> ·
-  <a href="#agents-and-tools">Agents and tools</a> ·
-  <a href="#experiment-scripts">Experiment scripts</a>
+  <a href="#agents-and-tools">Agents and tools</a>
 </p>
 
 BusMA is a Python framework in which each agent can address any registered teammate by name. A researcher reading a paper can ask a vision agent to check a figure, use the reply to revise a finding, and send the evidence back to the Chair. The Chair coordinates the task and synthesizes the answer. The bus records the sender, recipient and task ID of each exchange.
 
-```mermaid
-sequenceDiagram
-    participant C as Chair
-    participant R as Researcher
-    participant V as Vision agent
-    Note over C,V: The bus routes each message to its named recipient
-    C->>R: Does method A lead throughout training?
-    R->>V: Where do the curves cross in Figure 2?
-    V-->>R: Method A overtakes B at epoch 8
-    R-->>C: A leads only after epoch 8
-```
+![BusMA architecture. The Chair and workers exchange addressed messages through a bus that handles registration, routing and shared memory. Workers can reason, act and call a peer.](assets/busma-overview.png)
 
-A message can carry an intent such as `challenge` or `request_explanation`. That distinction is visible in the task history when a worker questions another agent’s evidence.
+*Figure 2 from the [published paper](https://aclanthology.org/2026.aacl-long.31.pdf#page=4).*
+
+## Paper experiments
+
+The release includes BusMA launchers and scoring scripts for all 12 benchmarks in Table 3 and the GAIA validation experiment in Table 4. The experiment guide links each dataset to its runner and scorer and gives the sample ranges and expected output files. [Experiment scripts and scoring guide](tasks/README.md)
+
+```bash
+python -m pip install -e ".[research,scoring]"
+
+# Run and score a benchmark batch
+DATA_FILE=/path/to/data.json THREADS=2 bash tasks/algopuzzlevqa/Bus.sh
+
+# Run GAIA validation and score the predictions by difficulty level
+python -m bus_agents.Main_gaia --set-to-run validation --concurrency 1 --original-tools --run-name paper
+python -m tasks.score_gaia output/validation/paper.jsonl
+```
 
 ## Quickstart
 
@@ -114,25 +119,3 @@ The experiment scripts load `.env` from the checkout. Copy `.env.example` to `.e
 | `BUSMA_REASONING_EFFORT` | Set to `omit` if the endpoint rejects the `reasoning_effort` parameter. |
 | `GOOGLE_API_KEY` · `GOOGLE_CX` | Set the API key and search engine ID for Google Custom Search. |
 | `HF_TOKEN` | Set a Hugging Face token with access to the selected GAIA dataset. |
-
-## Experiment scripts
-
-Run the scripts from the repository root. The commands below select the original tool settings for each experiment.
-
-```bash
-python -m pip install -e ".[research,scoring]"
-
-# Run one item from a benchmark JSON file
-python tasks/solve_new.py --data_file /path/to/data.json --index 0 --original-tools
-
-# Run the GAIA validation split
-python -m bus_agents.Main_gaia --set-to-run validation --concurrency 1 --original-tools
-```
-
-The batch scripts use Bash and GNU Parallel. Set `DATA_FILE` to the benchmark JSON and `THREADS` to the number of parallel jobs.
-
-```bash
-DATA_FILE=/path/to/data.json THREADS=2 bash tasks/algopuzzlevqa/Bus.sh
-```
-
-[AlgoPuzzleVQA](tasks/algopuzzlevqa/Bus.sh) · [CLEVR-Math](tasks/clevr-math/Bus.sh) · [Game of 24](tasks/gameof24/Bus.sh) · [MathVista](tasks/mathvista/Bus.sh) · [Omni-MATH](tasks/omni-math/Bus.sh)
